@@ -125,3 +125,19 @@ describe("live-test bug fixes", () => {
     }
   });
 });
+
+describe("conversation brain", () => {
+  it("greets, thanks and jokes", () => {
+    expect(ask("আসসালামু আলাইকুম").text).toMatch(/আসসালাম|হ্যালো|শুভেচ্ছা/);
+    expect(ask("অনেক ধন্যবাদ তোমাকে").text).toMatch(/ধন্যবাদ|স্বাগতম|খুশি/);
+    expect(ask("একটা জোকস বলো").draft).toBeUndefined();
+  });
+  it("answers app and finance knowledge", () => {
+    expect(ask("ওয়ালেট মানে কী").text).toMatch(/ওয়ালেট/);
+    expect(ask("কীভাবে টাকা বাঁচাব").text).toMatch(/সঞ্চয়|২০%/);
+    expect(ask("আমার তথ্য নিরাপদ তো").text).toMatch(/ফোন|অফলাইন/);
+  });
+  it("declines out-of-scope politely", () => {
+    expect(ask("আজ বৃষ্টি হবে কি").draft).toBeUndefined();
+  });
+});

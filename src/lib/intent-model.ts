@@ -12,7 +12,10 @@ export type Intent =
   | "add_expense" | "add_income" | "add_due" | "pay_due" | "edit_tx" | "delete_tx"
   | "transfer" | "set_budget" | "query_balance" | "query_expense" | "query_due"
   | "add_shopping" | "shopping_done" | "wallet_manage" | "category_manage"
-  | "settings_nav" | "help_other";
+  | "settings_nav" | "help_other"
+  | "chat_greet" | "chat_joke" | "chat_smalltalk" | "chat_factoid" | "chat_maths"
+  | "chat_datetime" | "chat_oos" | "chat_thanks" | "chat_bye" | "chat_mood"
+  | "chat_praise" | "chat_complaint" | "finance_query" | "finance_advice" | "app_chat";
 
 interface Model {
   labels: string[];

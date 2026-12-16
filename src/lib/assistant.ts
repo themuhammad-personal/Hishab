@@ -15,6 +15,7 @@ import {
 import { addDays, currentMonthKey, formatDate, monthKeyOf, monthLabel, shiftMonth, todayISO } from "./dates";
 import { formatMoney, normalizeDigits, scaleToPoisha } from "./money";
 import { classifyIntent, learnedIntent, type Intent } from "./intent-model";
+import { chatReply, knowledgeAnswer } from "./brain";
 import type { Category, Kind, Ledger, Settings, Todo, Tx, Wallet, WalletType } from "./types";
 
 export type DraftLine = [label: string, value: string];
@@ -283,6 +284,10 @@ const INTENT_LABEL: Record<Intent, string> = {
   query_balance: "ব্যালান্স জানা", query_expense: "খরচ জানা", query_due: "বাকি জানা",
   add_shopping: "কেনার তালিকা", shopping_done: "কেনা সম্পন্ন", wallet_manage: "ওয়ালেট",
   category_manage: "ক্যাটাগরি", settings_nav: "সেটিংস/পেজ", help_other: "সাহায্য",
+  chat_greet: "শুভেচ্ছা", chat_joke: "রসিকতা", chat_smalltalk: "কথাবার্তা", chat_factoid: "তথ্য",
+  chat_maths: "গণিত", chat_datetime: "সময়", chat_oos: "অন্য বিষয়", chat_thanks: "ধন্যবাদ",
+  chat_bye: "বিদায়", chat_mood: "মন", chat_praise: "প্রশংসা", chat_complaint: "অভিযোগ",
+  finance_query: "বাজারের তথ্য", finance_advice: "আর্থিক পরামর্শ", app_chat: "অ্যাপ সম্পর্কে",
 };
 
 export function parseAssistant(
@@ -320,7 +325,9 @@ function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ct
   // Safety overrides: whole-word verbs beat the model for destructive/pay
   // actions, and protect look-alike words (বাদাম, পাবনা, আয়না, paypal).
   if (has(DELETE_WORDS) && intent !== "shopping_done" && intent !== "wallet_manage" && intent !== "category_manage") intent = "delete_tx";
-  else if (has(PAY_WORDS) && (intent === "add_expense" || intent === "add_due" || intent === "query_due")) intent = "pay_due";
+  else if (has(PAY_WORDS) && (intent === "add_expense" || intent === "add_due" || intent === "query_due")
+    && !/(শোধ|পরিশোধ|ফেরত)\s*(করতে|দিতে|দিব|দেবে|হবে|হইব|hobe|dite|dibo)/.test(lower)
+    && !/(ferot|shodh)\s*(dite|hobe|dibo)/.test(lower)) intent = "pay_due";
 
   const wallets = ledger.wallets.filter((w) => !w.archived);
   const cats = ledger.categories.filter((c) => !c.archived);
@@ -338,7 +345,8 @@ function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ct
 
   // Low confidence on a mutating intent: ask, don't guess.
   const MUTATING: Intent[] = ["add_expense", "add_income", "add_due", "pay_due", "edit_tx", "delete_tx", "transfer", "set_budget", "wallet_manage", "category_manage"];
-  if ((intent === "add_expense" || intent === "add_income" || intent === "add_due") && amount.poisha == null && !amount.multiple) {
+  const amountIntents: Intent[] = ["add_expense", "add_income", "add_due"];
+  if (amount.poisha == null && !amount.multiple && (amountIntents.includes(intent) || amountIntents.includes(guess.second.intent))) {
     return { ...base, text: "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০" };
   }
   if (guess.confidence < 0.3 && MUTATING.includes(intent) && !has(DELETE_WORDS) && !has(PAY_WORDS)) {
@@ -350,13 +358,38 @@ function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ct
   }
 
   switch (intent) {
-    case "help_other":
+    case "chat_greet": case "chat_thanks": case "chat_bye": case "chat_joke":
+    case "chat_mood": case "chat_praise": case "chat_complaint": case "chat_smalltalk":
+    case "chat_factoid": case "chat_oos": case "finance_query":
+      return { ...base, text: chatReply(intent, text),
+        suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "মোট ব্যালান্স কত", "এই মাসে কত খরচ হলো"] };
+    case "chat_datetime": {
+      const now = new Date();
+      return { ...base, text: `আজ ${formatDate(todayISO())}, এখন সময় ${now.toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" })}।` };
+    }
+    case "chat_maths": {
+      const m = text.match(/([\d.]+)\s*(?:গুণ|\*|x|×)\s*([\d.]+)/) || text.match(/([\d.]+)\s*(?:যোগ|\+)\s*([\d.]+)/) || text.match(/([\d.]+)\s*(?:বিয়োগ|-)\s*([\d.]+)/) || text.match(/([\d.]+)\s*(?:ভাগ|\/)\s*([\d.]+)/);
+      if (m) {
+        const a = parseFloat(m[1]), b = parseFloat(m[2]);
+        const r = /গুণ|\*|x|×/.test(text) ? a * b : /যোগ|\+/.test(text) ? a + b : /বিয়োগ|-/.test(text) ? a - b : b !== 0 ? a / b : NaN;
+        if (Number.isFinite(r)) return { ...base, text: `${m[1]} আর ${m[2]}-এর হিসাব: ${Number.isInteger(r) ? r : r.toFixed(2)}।` };
+      }
+      return { ...base, text: "গণিতটা আরেকটু স্পষ্ট করে লিখুন, যেমন: “সাত গুণ আট” বা “৫০০ + ৩০০”।" };
+    }
+    case "finance_advice": case "app_chat": {
+      const k = knowledgeAnswer(text);
+      if (k) return { ...base, text: k.answer, suggest: k.suggest };
+      return { ...base, text: chatReply("chat_smalltalk", text) };
+    }
+    case "help_other": {
+      const k = knowledgeAnswer(text);
+      if (k) return { ...base, text: k.answer, suggest: k.suggest };
       return {
         ...base,
         text: "আমি খাতার সব কাজ লিখে করতে পারি: খরচ/আয় যোগ, বাকি ও পরিশোধ, এডিট, মোছা, ট্রান্সফার, বাজেট, কেনার তালিকা, ওয়ালেট/ক্যাটাগরি, আর হিসাব জানা। যেমন: “রিকশা ভাড়া ৮০ টাকা”, “ওই খরচটা ৬০০ করো”, “বিকাশে কত আছে”, “এই মাসে কত খরচ হলো”।",
         suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "কার কাছে কত বাকি আছে"],
       };
-
+    }
     case "query_balance": {
       const mentioned = mentionedWallets(text, wallets);
       if (mentioned.length === 1) {
