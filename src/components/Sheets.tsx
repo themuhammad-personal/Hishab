@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useBackClose } from "@/lib/backstack";
 import { itemInsights, remainingOf } from "@/lib/accounting";
 import { dueIcs, downloadText } from "@/lib/csv";
 import { PALETTE, UNITS, WALLET_TYPES } from "@/lib/defaults";
@@ -389,7 +390,7 @@ function BudgetSheet({ monthKey, categoryId }: { monthKey: string; categoryId?: 
   const existing = categoryId
     ? app.ledger.categoryBudgets.find((b) => b.monthKey === monthKey && b.categoryId === categoryId)?.limit
     : app.ledger.budgets.find((b) => b.monthKey === monthKey)?.limit;
-  const [text, setText] = useState(poishaToInput(existing));
+  const [text, setText] = useState(poishaToInput(existing || null));
   const [error, setError] = useState<string | null>(null);
   const submit = () => {
     const v = parseTaka(text);
@@ -454,10 +455,18 @@ function InsightSheet({ categoryId }: { categoryId: string }) {
 export function ConfirmDialog() {
   const { confirmState, closeConfirm } = useApp();
   const [typed, setTyped] = useState("");
+  const close = () => { setTyped(""); closeConfirm(); };
+  useBackClose(Boolean(confirmState), close);
+  useEffect(() => {
+    if (!confirmState) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmState]);
   if (!confirmState) return null;
   const c = confirmState;
   const locked = c.typeToConfirm ? typed.trim() !== c.typeToConfirm : false;
-  const close = () => { setTyped(""); closeConfirm(); };
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center p-5">
       <div className="anim-fade absolute inset-0 bg-[var(--scrim)]" onClick={close} />
@@ -485,7 +494,7 @@ export function ConfirmDialog() {
 export function Toasts() {
   const { toasts, dismissToast } = useApp();
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4 lg:pl-[272px]" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[70] lg:bottom-8 flex flex-col items-center gap-2 px-4 lg:pl-[272px]" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={cx("anim-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-[16px] py-2.5 pl-4 pr-2 text-[14.5px] font-medium shadow-xl",
           t.tone === "error" ? "bg-rose text-paper" : "bg-ink text-paper")}>

@@ -1,3 +1,4 @@
+import { poishaToDecimal } from "./money";
 import { paidOf, remainingOf, type Derived } from "./accounting";
 import type { Ledger } from "./types";
 
@@ -9,7 +10,7 @@ function cell(v: string | number | null | undefined): string {
   return s;
 }
 
-const taka = (p: number) => (p / 100).toFixed(2);
+const taka = poishaToDecimal;
 
 export function transactionsCsv(l: Ledger, d: Derived, monthKey?: string): string {
   const cats = new Map(l.categories.map((c) => [c.id, c.name]));

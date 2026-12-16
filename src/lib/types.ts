@@ -58,6 +58,13 @@ export interface Payment {
   date: string;
   note?: string | null;
   createdAt: number;
+  /**
+   * Payments are soft-deleted (tombstoned) so that a cancellation survives a
+   * multi-device merge. Both fields are optional: ledgers written before v1.1
+   * have neither, and `createdAt` is used as the effective `updatedAt`.
+   */
+  updatedAt?: number;
+  deletedAt?: number | null;
 }
 
 export interface Transfer {
@@ -68,6 +75,8 @@ export interface Transfer {
   date: string;
   note?: string | null;
   createdAt: number;
+  /** Optional for ledgers written before v1.1; `createdAt` is used instead. */
+  updatedAt?: number;
   deletedAt?: number | null;
 }
 

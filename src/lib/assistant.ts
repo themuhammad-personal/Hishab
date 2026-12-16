@@ -1,7 +1,7 @@
 import { uid } from "./defaults";
 import { remainingOf, type Derived } from "./accounting";
 import { addDays, formatDate, todayISO } from "./dates";
-import { formatMoney, normalizeDigits } from "./money";
+import { formatMoney, normalizeDigits, scaleToPoisha } from "./money";
 import type { Category, Kind, Ledger, Tx, Wallet } from "./types";
 
 export type DraftLine = [label: string, value: string];
@@ -75,11 +75,12 @@ function extractAmount(text: string): AmountResult {
   const found: { value: number; marked: boolean; raw: string }[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(norm))) {
-    const num = parseFloat(m[2].replace(/,/g, ""));
-    if (!isFinite(num) || num <= 0) continue;
+    const [whole, frac = ""] = m[2].replace(/,/g, "").split(".");
     const mult = m[3] ? (/হাজার|k/i.test(m[3]) ? 1000 : 100000) : 1;
-    const poisha = Math.round(num * mult * 100);
-    if (!Number.isSafeInteger(poisha)) continue;
+    // Exact integer arithmetic; more than two decimal places of a taka (without a multiplier
+    // such as হাজার) cannot be a real amount, so it is rejected instead of silently rounded.
+    const poisha = scaleToPoisha(whole, frac, mult);
+    if (poisha == null || poisha <= 0) continue;
     found.push({ value: poisha, marked: Boolean(m[1] || m[4]), raw: m[0] });
   }
   const used = new Set<string>();

@@ -106,7 +106,32 @@ export function formatQuantity(m: number): string {
   return localizeDigits(milliToInput(m));
 }
 
-/** qty (milli) × unit price (poisha) → total poisha, rounded half-up with integers only. */
-export function lineTotal(qtyMilli: number, unitPrice: number): number {
-  return Math.floor((qtyMilli * unitPrice + 500) / 1000);
+/**
+ * qty (milli) × unit price (poisha) → total poisha, rounded half-up. The product can exceed
+ * 2^53 for absurd inputs, so it is computed with BigInt; returns null if the result is not a
+ * safe integer (callers must treat that as invalid input).
+ */
+export function lineTotal(qtyMilli: number, unitPrice: number): number | null {
+  const total = (BigInt(Math.trunc(qtyMilli)) * BigInt(Math.trunc(unitPrice)) + BigInt(500)) / BigInt(1000);
+  return total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null;
+}
+
+/** Poisha → exact decimal text with two places ("1250.50"), no floats involved. */
+export function poishaToDecimal(poisha: number): string {
+  const neg = poisha < 0 ? "-" : "";
+  const abs = Math.abs(Math.round(poisha));
+  return `${neg}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
+}
+
+/**
+ * Exact "decimal text × factor → poisha" (e.g. "1.15" × 100000 taka-per-unit). Returns null when
+ * the result would need a fraction of a poisha or is not a safe integer.
+ */
+export function scaleToPoisha(whole: string, frac: string, takaFactor: number): number | null {
+  if (!/^\d+$/.test(whole) || (frac && !/^\d+$/.test(frac))) return null;
+  const num = BigInt(whole + frac) * BigInt(takaFactor) * BigInt(100);
+  const den = BigInt(10) ** BigInt(frac.length);
+  if (num % den !== BigInt(0)) return null;
+  const v = num / den;
+  return v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : null;
 }

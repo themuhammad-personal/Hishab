@@ -55,15 +55,16 @@ export function validateLedger(input: unknown): string[] {
     else if (t.dueDate && !isValidDate(t.dueDate)) fail(`লেনদেন "${t.title}": শেষ তারিখ সঠিক নয়`);
     else txAmount.set(t.id, t.amount);
   }
-  const paid = new Map<string, number>();
   for (const p of L.payments) {
     if (!isStr(p?.id) || !isInt(p.amount) || p.amount <= 0) fail("পরিশোধের পরিমাণ সঠিক নয়");
     else if (!isValidDate(p.date)) fail("পরিশোধের তারিখ সঠিক নয়");
     else if (!txAmount.has(p.txId)) fail("পরিশোধ এমন লেনদেনের সাথে যুক্ত যা নেই");
     else if (!walletIds.has(p.walletId)) fail("পরিশোধ এমন ওয়ালেটের সাথে যুক্ত যা নেই");
-    else paid.set(p.txId, (paid.get(p.txId) ?? 0) + p.amount);
   }
-  for (const [id, sum] of paid) if (sum > (txAmount.get(id) ?? 0)) fail("কোনো লেনদেনে পরিশোধ মূল পরিমাণের বেশি");
+  // NOTE: "paid > amount" is deliberately NOT an error. Two devices can each record the
+  // last instalment while offline; after a merge that is a real (if odd) state. Rejecting it
+  // would make the ledger unloadable and unsyncable. `findOverpaid` reports it instead and
+  // accounting clamps the displayed paid/remaining values.
   for (const t of L.transfers) {
     if (!isStr(t?.id) || !isInt(t.amount) || t.amount <= 0 || !isValidDate(t.date)) fail("স্থানান্তরের তথ্য সঠিক নয়");
     else if (!walletIds.has(t.fromWalletId) || !walletIds.has(t.toWalletId) || t.fromWalletId === t.toWalletId) fail("স্থানান্তরের ওয়ালেট সঠিক নয়");
@@ -82,7 +83,7 @@ export function parseBackup(text: string): { ledger?: Ledger; errors: string[] }
   if (text.length > 20_000_000) return { errors: ["ফাইল অতিরিক্ত বড়"] };
   let json: unknown;
   try {
-    json = JSON.parse(text);
+    json = JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch {
     return { errors: ["এটি বৈধ JSON ফাইল নয়"] };
   }
@@ -99,46 +100,75 @@ export function ledgerCounts(l: Ledger) {
     transactions: l.transactions.filter((t) => !t.deletedAt).length,
     wallets: l.wallets.length,
     categories: l.categories.length,
-    payments: l.payments.length,
+    payments: l.payments.filter((p) => !p.deletedAt).length,
     todos: l.todos.filter((t) => !t.deletedAt).length,
   };
 }
 
-/** Merge `incoming` into `base`. Same id → newer updatedAt wins; payments/transfers are append-only. */
+/** Transactions whose live payments add up to more than the transaction amount. */
+export function findOverpaid(l: Ledger): { txId: string; title: string; excess: number }[] {
+  const paid = new Map<string, number>();
+  for (const p of l.payments) if (!p.deletedAt) paid.set(p.txId, (paid.get(p.txId) ?? 0) + p.amount);
+  const out: { txId: string; title: string; excess: number }[] = [];
+  for (const t of l.transactions) {
+    const sum = paid.get(t.id) ?? 0;
+    if (!t.deletedAt && sum > t.amount) out.push({ txId: t.id, title: t.title, excess: sum - t.amount });
+  }
+  return out;
+}
+
+type Stamped = { id: string; createdAt?: number; updatedAt?: number; deletedAt?: number | null };
+const effective = (x: Stamped) => x.updatedAt ?? x.createdAt ?? 0;
+
+/**
+ * Last-writer-wins by effective timestamp. On an exact tie a tombstone wins, so a
+ * cancellation can never be silently undone by a stale copy of the same record.
+ */
+function pick<T extends Stamped>(cur: T, next: T): T {
+  const a = effective(cur);
+  const b = effective(next);
+  if (b > a) return next;
+  if (b === a && next.deletedAt && !cur.deletedAt) return next;
+  return cur;
+}
+
+function mergeById<T extends Stamped>(a: T[], b: T[]): T[] {
+  const map = new Map(a.map((x) => [x.id, x]));
+  for (const x of b) {
+    const cur = map.get(x.id);
+    map.set(x.id, cur ? pick(cur, x) : x);
+  }
+  return [...map.values()];
+}
+
+/**
+ * Merge `incoming` into `base`. Every collection is last-writer-wins per id, using
+ * tombstones (`deletedAt`) for deletions — including payments and transfers — so that
+ * "undo" and "restore" propagate correctly between devices. Records that exist on only one
+ * side are always kept (nothing is ever dropped by a merge).
+ */
 export function mergeLedgers(base: Ledger, incoming: Ledger): Ledger {
-  const mergeBy = <T extends { id: string; updatedAt?: number }>(a: T[], b: T[]) => {
-    const map = new Map(a.map((x) => [x.id, x]));
-    for (const x of b) {
-      const cur = map.get(x.id);
-      if (!cur || (x.updatedAt ?? 0) > (cur.updatedAt ?? 0)) map.set(x.id, x);
-    }
-    return [...map.values()];
-  };
-  const appendOnly = <T extends { id: string }>(a: T[], b: T[]) => {
-    const map = new Map(a.map((x) => [x.id, x]));
-    for (const x of b) if (!map.has(x.id)) map.set(x.id, x);
-    return [...map.values()];
-  };
   const bud = new Map(base.budgets.map((x) => [x.monthKey, x]));
-  for (const x of incoming.budgets) if (!bud.has(x.monthKey) || x.updatedAt > bud.get(x.monthKey)!.updatedAt) bud.set(x.monthKey, x);
+  for (const x of incoming.budgets) {
+    const cur = bud.get(x.monthKey);
+    if (!cur || x.updatedAt > cur.updatedAt) bud.set(x.monthKey, x);
+  }
   const cb = new Map(base.categoryBudgets.map((x) => [x.monthKey + "|" + x.categoryId, x]));
   for (const x of incoming.categoryBudgets) {
     const k = x.monthKey + "|" + x.categoryId;
-    if (!cb.has(k) || x.updatedAt > cb.get(k)!.updatedAt) cb.set(k, x);
+    const cur = cb.get(k);
+    if (!cur || x.updatedAt > cur.updatedAt) cb.set(k, x);
   }
   return {
     schema: 1,
-    wallets: mergeBy(base.wallets, incoming.wallets),
-    categories: mergeBy(base.categories, incoming.categories),
-    transactions: mergeBy(base.transactions, incoming.transactions),
-    payments: appendOnly(base.payments, incoming.payments),
-    transfers: appendOnly(base.transfers, incoming.transfers).map((t) => {
-      const other = incoming.transfers.find((x) => x.id === t.id);
-      return other?.deletedAt && !t.deletedAt ? other : t;
-    }),
-    todos: mergeBy(base.todos, incoming.todos),
+    wallets: mergeById(base.wallets, incoming.wallets),
+    categories: mergeById(base.categories, incoming.categories),
+    transactions: mergeById(base.transactions, incoming.transactions),
+    payments: mergeById(base.payments, incoming.payments),
+    transfers: mergeById(base.transfers, incoming.transfers),
+    todos: mergeById(base.todos, incoming.todos),
     budgets: [...bud.values()],
     categoryBudgets: [...cb.values()],
-    updatedAt: Date.now(),
+    updatedAt: Math.max(base.updatedAt ?? 0, incoming.updatedAt ?? 0, Date.now()),
   };
 }

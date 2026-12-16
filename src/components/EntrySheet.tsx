@@ -154,6 +154,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
               value={amountText}
               onChange={(e) => setAmountText(e.target.value)}
               placeholder="০"
+              autoFocus={!editing}
               invalid={!!errors.amount}
               className="!h-14 text-[24px]"
             />

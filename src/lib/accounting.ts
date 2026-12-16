@@ -16,6 +16,7 @@ export function derive(l: Ledger): Derived {
   const paymentsByTx = new Map<string, Payment[]>();
   const paidByTx = new Map<string, number>();
   for (const p of l.payments) {
+    if (p.deletedAt) continue; // cancelled payment (tombstone)
     const arr = paymentsByTx.get(p.txId) ?? [];
     arr.push(p);
     paymentsByTx.set(p.txId, arr);
@@ -24,6 +25,7 @@ export function derive(l: Ledger): Derived {
   const balances = new Map<string, number>();
   for (const w of l.wallets) balances.set(w.id, w.openingPoisha);
   for (const p of l.payments) {
+    if (p.deletedAt) continue;
     const tx = txById.get(p.txId);
     if (!tx || tx.deletedAt) continue;
     const cur = balances.get(p.walletId);

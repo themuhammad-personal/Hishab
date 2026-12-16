@@ -7,7 +7,8 @@ import {
 import { derive, remainingOf, type Derived } from "./accounting";
 import { mergeLedgers, validateLedger } from "./backup";
 import { currentMonthKey, isValidDate } from "./dates";
-import { emptyLedger, uid } from "./defaults";
+import { SYNC_KEY_RE, emptyLedger, uid } from "./defaults";
+import { pushSnapshot } from "./safety";
 import { setDigitMode } from "./money";
 import type {
   Category, Direction, Kind, Ledger, Priority, Settings, SyncState, Todo, Transfer, Tx, Wallet,
@@ -166,7 +167,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pushing.current = true;
     setSync("syncing");
     try {
-      for (let attempt = 0; attempt < 3; attempt++) {
+      let accepted = false;
+      for (let attempt = 0; attempt < 4 && !accepted; attempt++) {
         dirty.current = false;
         const base = Number(localStorage.getItem(LS_VERSION) ?? 0);
         const res = await fetch(`/api/ledger/${id}`, {
@@ -174,6 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ data: ledgerRef.current, baseVersion: base }),
         });
+        if (id !== idRef.current) return; // sync key was switched while we were in flight
         if (res.status === 409) {
           const server = (await res.json()) as { data: Ledger; version: number };
           if (!validateLedger(server.data).length) {
@@ -188,13 +191,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!res.ok) throw new Error(String(res.status));
         const out = (await res.json()) as { version: number };
         localStorage.setItem(LS_VERSION, String(out.version));
-        break;
+        accepted = true;
       }
+      if (!accepted) throw new Error("conflict");
       setSync(dirty.current ? "local" : "synced");
       if (dirty.current) pushTimer.current = setTimeout(push, 400);
     } catch {
       dirty.current = true;
-      setSync("failed");
+      setSync(typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "failed");
     } finally {
       pushing.current = false;
     }
@@ -213,27 +217,76 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [push]);
 
   /* ---------------- boot ---------------- */
+  const lastPull = useRef(0);
+
+  /** Pull the server copy, merge it into the local one and push the result if anything differs. */
+  const reconcile = useCallback(async (opts?: { adoptServer?: boolean }) => {
+    const id = idRef.current;
+    if (!id) return;
+    if (!navigator.onLine) return setSync("offline");
+    try {
+      setSync("syncing");
+      const res = await fetch(`/api/ledger/${id}`, { cache: "no-store" });
+      if (id !== idRef.current) return;
+      if (res.status === 404) {
+        dirty.current = true;
+        return void push();
+      }
+      if (!res.ok) throw new Error();
+      const server = (await res.json()) as { data: Ledger; version: number };
+      const known = Number(localStorage.getItem(LS_VERSION) ?? 0);
+      if (server.version !== known && !validateLedger(server.data).length) {
+        // adopt wholesale only while the user has not typed anything yet; otherwise merge
+        const merged = opts?.adoptServer && !dirty.current ? server.data : mergeLedgers(ledgerRef.current, server.data);
+        ledgerRef.current = merged;
+        setLedger(merged);
+        localStorage.setItem(LS_LEDGER, JSON.stringify(merged));
+        localStorage.setItem(LS_VERSION, String(server.version));
+      }
+      if (dirty.current || server.version !== known) {
+        dirty.current = true;
+        push();
+      } else setSync("synced");
+    } catch {
+      setSync(navigator.onLine ? "failed" : "offline");
+    }
+  }, [push]);
+
   useEffect(() => {
     let l: Ledger | null = null;
+    let raw: string | null = null;
     try {
-      const raw = localStorage.getItem(LS_LEDGER);
+      raw = localStorage.getItem(LS_LEDGER);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (!validateLedger(parsed).length) l = parsed as Ledger;
       }
     } catch {
-      /* fall through to a fresh ledger */
+      /* handled below */
+    }
+    // A stored ledger that fails validation must never be silently replaced by an empty one:
+    // park the raw text as a safety snapshot first so it can be inspected/exported later.
+    let unreadable = false;
+    if (raw && !l) {
+      unreadable = pushSnapshot("অপঠনযোগ্য ডেটা (স্বয়ংক্রিয়)", raw);
     }
     const fresh = !l;
     const initial = l ?? emptyLedger();
     let id = localStorage.getItem(LS_ID);
-    if (!id) {
+    if (!id || !SYNC_KEY_RE.test(id)) {
+      // Older builds could mint a non-UUID key over plain http; the server rejects those.
       id = uid();
       localStorage.setItem(LS_ID, id);
+      localStorage.setItem(LS_VERSION, "0");
     }
     try {
       const s = JSON.parse(localStorage.getItem(LS_SETTINGS) ?? "null");
-      if (s && typeof s === "object") setSettingsState({ theme: s.theme ?? "system", digits: s.digits ?? "bn" });
+      if (s && typeof s === "object") {
+        setSettingsState({
+          theme: s.theme === "dark" || s.theme === "light" ? s.theme : "system",
+          digits: s.digits === "en" ? "en" : "bn",
+        });
+      }
     } catch {
       /* ignore */
     }
@@ -243,35 +296,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLedgerId(id);
     if (fresh) localStorage.setItem(LS_LEDGER, JSON.stringify(initial));
     setReady(true);
+    if (unreadable) {
+      setTimeout(() => toast("সংরক্ষিত ডেটা পড়া যায়নি। কপিটি সেটিংসের “নিরাপত্তা কপি”-তে রাখা আছে।", { tone: "error" }), 600);
+    }
 
-    // reconcile with the server in the background
-    (async () => {
-      if (!navigator.onLine) return setSync("offline");
-      try {
-        setSync("syncing");
-        const res = await fetch(`/api/ledger/${id}`, { cache: "no-store" });
-        if (res.status === 404) {
-          dirty.current = true;
-          return void push();
-        }
-        if (!res.ok) throw new Error();
-        const server = (await res.json()) as { data: Ledger; version: number };
-        const known = Number(localStorage.getItem(LS_VERSION) ?? 0);
-        if (server.version !== known && !validateLedger(server.data).length) {
-          const merged = fresh && !l ? server.data : mergeLedgers(ledgerRef.current, server.data);
-          ledgerRef.current = merged;
-          setLedger(merged);
-          localStorage.setItem(LS_LEDGER, JSON.stringify(merged));
-          localStorage.setItem(LS_VERSION, String(server.version));
-        }
-        if (dirty.current || server.version !== known) {
-          dirty.current = true;
-          push();
-        } else setSync("synced");
-      } catch {
-        setSync("failed");
-      }
-    })();
+    // First launch on this device with a server copy → adopt it instead of merging two seeds.
+    reconcile({ adoptServer: fresh });
 
     const onStorage = (e: StorageEvent) => {
       if (e.key === LS_LEDGER && e.newValue) {
@@ -287,18 +317,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
     const onOnline = () => {
+      lastPull.current = Date.now();
+      reconcile();
+    };
+    // Coming back to the app (tab/PWA focus) is the moment another device's changes matter.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastPull.current < 20_000) return;
+      lastPull.current = Date.now();
       if (dirty.current) push();
+      else reconcile();
     };
     const onOffline = () => setSync("offline");
     window.addEventListener("storage", onStorage);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [push]);
+  }, [push, reconcile, toast]);
 
   /* ---------------- theme ---------------- */
   useEffect(() => {
@@ -437,21 +478,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (i.amount > remaining) return fail("পরিমাণ বাকির চেয়ে বেশি হতে পারে না");
     commit((cur) => ({
       ...cur,
-      payments: [...cur.payments, { id: uid(), txId: i.txId, walletId: i.walletId, amount: i.amount, date: i.date, note: orNull(i.note), createdAt: stamp() }],
+      payments: [...cur.payments, { id: uid(), txId: i.txId, walletId: i.walletId, amount: i.amount, date: i.date, note: orNull(i.note), createdAt: stamp(), updatedAt: stamp(), deletedAt: null }],
       transactions: cur.transactions.map((t) => (t.id === i.txId ? { ...t, updatedAt: stamp() } : t)),
     }));
     return { ok: true };
   }, [commit]);
 
   const deletePayment: AppValue["deletePayment"] = useCallback((id) => {
-    const p = read().payments.find((x) => x.id === id);
+    const p = read().payments.find((x) => x.id === id && !x.deletedAt);
     if (!p) return;
-    commit((cur) => ({ ...cur, payments: cur.payments.filter((x) => x.id !== id), transactions: cur.transactions.map((t) => (t.id === p.txId ? { ...t, updatedAt: stamp() } : t)) }));
+    // Tombstone instead of removal: a cancelled payment must stay cancelled after a sync merge.
+    const setDeleted = (deletedAt: number | null) => (cur: Ledger): Ledger => {
+      const ts = stamp();
+      return {
+        ...cur,
+        payments: cur.payments.map((x) => (x.id === id ? { ...x, deletedAt, updatedAt: ts } : x)),
+        transactions: cur.transactions.map((t) => (t.id === p.txId ? { ...t, updatedAt: ts } : t)),
+      };
+    };
+    commit(setDeleted(stamp()));
     toast("পরিশোধ বাতিল করা হয়েছে", {
-      action: {
-        label: "ফিরিয়ে আনুন",
-        run: () => commit((cur) => ({ ...cur, payments: [...cur.payments, p], transactions: cur.transactions.map((t) => (t.id === p.txId ? { ...t, updatedAt: stamp() } : t)) })),
-      },
+      action: { label: "ফিরিয়ে আনুন", run: () => commit(setDeleted(null)) },
     });
   }, [commit, toast]);
 
@@ -480,15 +527,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!l.wallets.some((w) => w.id === i.fromWalletId) || !l.wallets.some((w) => w.id === i.toWalletId)) return fail("ওয়ালেট বেছে নিন");
     if (!Number.isSafeInteger(i.amount) || i.amount <= 0) return fail("পরিমাণ শূন্যের বেশি হতে হবে");
     if (!isValidDate(i.date)) return fail("তারিখ সঠিক নয়");
-    commit((cur) => ({ ...cur, transfers: [...cur.transfers, { id: uid(), fromWalletId: i.fromWalletId, toWalletId: i.toWalletId, amount: i.amount, date: i.date, note: orNull(i.note), createdAt: stamp(), deletedAt: null }] }));
+    commit((cur) => ({ ...cur, transfers: [...cur.transfers, { id: uid(), fromWalletId: i.fromWalletId, toWalletId: i.toWalletId, amount: i.amount, date: i.date, note: orNull(i.note), createdAt: stamp(), updatedAt: stamp(), deletedAt: null }] }));
     return { ok: true };
   }, [commit]);
 
   const deleteTransfer: AppValue["deleteTransfer"] = useCallback((id) => {
-    commit((cur) => ({ ...cur, transfers: cur.transfers.map((t) => (t.id === id ? { ...t, deletedAt: stamp() } : t)) }));
-    toast("স্থানান্তর বাতিল হয়েছে", {
-      action: { label: "ফিরিয়ে আনুন", run: () => commit((cur) => ({ ...cur, transfers: cur.transfers.map((t: Transfer) => (t.id === id ? { ...t, deletedAt: null } : t)) })) },
+    const setDeleted = (deletedAt: number | null) => (cur: Ledger): Ledger => ({
+      ...cur,
+      transfers: cur.transfers.map((t: Transfer) => (t.id === id ? { ...t, deletedAt, updatedAt: stamp() } : t)),
     });
+    commit(setDeleted(stamp()));
+    toast("স্থানান্তর বাতিল হয়েছে", { action: { label: "ফিরিয়ে আনুন", run: () => commit(setDeleted(null)) } });
   }, [commit, toast]);
 
   const saveCategory: AppValue["saveCategory"] = useCallback((i) => {
@@ -536,7 +585,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setBudget: AppValue["setBudget"] = useCallback((monthKey, limit) => {
     commit((cur) => ({
       ...cur,
-      budgets: [...cur.budgets.filter((b) => b.monthKey !== monthKey), ...(limit > 0 ? [{ monthKey, limit, updatedAt: stamp() }] : [])],
+      // limit 0 is kept as a tombstone ('no budget') so that removal wins over a stale copy on merge
+      budgets: [...cur.budgets.filter((b) => b.monthKey !== monthKey), ...(limit > 0 || cur.budgets.some((b) => b.monthKey === monthKey) ? [{ monthKey, limit: Math.max(0, limit), updatedAt: stamp() }] : [])],
     }));
   }, [commit]);
 
@@ -545,7 +595,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ...cur,
       categoryBudgets: [
         ...cur.categoryBudgets.filter((b) => !(b.monthKey === monthKey && b.categoryId === categoryId)),
-        ...(limit > 0 ? [{ monthKey, categoryId, limit, updatedAt: stamp() }] : []),
+        ...(limit > 0 || cur.categoryBudgets.some((b) => b.monthKey === monthKey && b.categoryId === categoryId) ? [{ monthKey, categoryId, limit: Math.max(0, limit), updatedAt: stamp() }] : []),
       ],
     }));
   }, [commit]);
@@ -553,6 +603,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const replaceLedger: AppValue["replaceLedger"] = useCallback((l) => {
     const errs = validateLedger(l);
     if (errs.length) return fail(errs[0]);
+    pushSnapshot("প্রতিস্থাপনের আগে", JSON.stringify(read()));
     commit(() => ({ ...l, schema: 1 }));
     return { ok: true };
   }, [commit]);
@@ -565,17 +616,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }, [commit]);
 
-  const resetAll = useCallback(() => commit(() => emptyLedger()), [commit]);
+  const resetAll = useCallback(() => {
+    pushSnapshot("সব মুছে ফেলার আগে", JSON.stringify(read()));
+    commit(() => emptyLedger());
+  }, [commit]);
 
   const connectLedger: AppValue["connectLedger"] = useCallback(async (raw) => {
     const id = raw.trim().toLowerCase();
-    if (!/^[0-9a-f-]{32,40}$/.test(id)) return fail("সিঙ্ক কী সঠিক নয়");
+    if (!SYNC_KEY_RE.test(id)) return fail("সিঙ্ক কী সঠিক নয়");
     try {
       const res = await fetch(`/api/ledger/${id}`, { cache: "no-store" });
       if (res.status === 404) return fail("এই কী দিয়ে কোনো খাতা পাওয়া যায়নি");
       if (!res.ok) return fail("সার্ভারে সংযোগ ব্যর্থ");
       const server = (await res.json()) as { data: Ledger; version: number };
       if (validateLedger(server.data).length) return fail("সার্ভারের ডেটা পড়া যায়নি");
+      pushSnapshot("অন্য সিঙ্ক কী যুক্ত করার আগে", JSON.stringify(read()));
       idRef.current = id;
       setLedgerId(id);
       localStorage.setItem(LS_ID, id);

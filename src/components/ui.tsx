@@ -4,6 +4,7 @@ import {
   useEffect, useId, useRef,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from "react";
+import { useBackClose } from "@/lib/backstack";
 import { formatMoney } from "@/lib/money";
 import { Icon } from "./Icon";
 
@@ -156,6 +157,7 @@ export function MoneyInput({ className, invalid, ...rest }: InputHTMLAttributes<
       <input
         inputMode="decimal"
         autoComplete="off"
+        enterKeyHint="done"
         {...rest}
         aria-invalid={invalid || undefined}
         className={cx(control, "num h-12 pl-9 font-semibold", invalid && "border-rose", className)}
@@ -235,20 +237,66 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
   useEffect(() => {
     closeRef.current = onClose;
   });
+  useBackClose(true, onClose);
+
   useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const panel = ref.current;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key === "Escape") return closeRef.current();
+      if (e.key !== "Tab" || !panel) return;
+      // keep keyboard focus inside the dialog
+      const items = [...panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")];
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     window.addEventListener("keydown", onKey);
-    const first = ref.current?.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select");
-    if (first && window.matchMedia("(pointer:fine)").matches) first.focus();
+    const first = panel?.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select");
+    // only auto-focus with a physical keyboard; on phones it would pop the keyboard up uninvited
+    // an `autoFocus` field (e.g. the amount in a new entry) already holds focus — leave it alone
+    if (panel?.contains(document.activeElement)) {
+      /* keep */
+    } else if (first && window.matchMedia("(pointer:fine)").matches) first.focus();
+    else panel?.focus();
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
+      previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, []);
+
+  // swipe the handle/header down to dismiss (phones only)
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (window.matchMedia("(min-width: 768px)").matches || (e.target as HTMLElement).closest("button")) return;
+    drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const panel = ref.current;
+    if (!d || !panel) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    panel.style.transition = "none";
+    panel.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const panel = ref.current;
+    drag.current = null;
+    if (!d || !panel) return;
+    const fast = d.dy / Math.max(1, e.timeStamp - d.t) > 0.6;
+    panel.style.transition = "transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)";
+    if (d.dy > 120 || (fast && d.dy > 40)) {
+      panel.style.transform = "translateY(100%)";
+      setTimeout(() => closeRef.current(), 160);
+    } else panel.style.transform = "";
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
@@ -258,20 +306,27 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
+        onAnimationEnd={(e) => {
+          // the entry animation's fill-mode would otherwise pin `transform` and block swipe-to-dismiss
+          if (e.target === e.currentTarget) e.currentTarget.classList.remove("anim-sheet");
+        }}
         className={cx(
-          "anim-sheet relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-paper shadow-2xl md:max-h-[88dvh] md:rounded-[28px]",
+          "anim-sheet relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[24px] bg-paper shadow-2xl outline-none md:max-h-[88dvh] md:rounded-[24px]",
           wide ? "md:max-w-2xl" : "md:max-w-lg",
         )}
       >
-        <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-line md:hidden" />
-        <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-3 md:pt-5">
-          <div>
-            <h2 id={titleId} className="text-[21px] font-bold leading-tight tracking-tight">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-[13.5px] text-muted">{subtitle}</p>}
+        <div onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} className="touch-none select-none md:touch-auto">
+          <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-line md:hidden" />
+          <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-3 md:pt-5">
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-[21px] font-bold leading-tight tracking-tight">{title}</h2>
+              {subtitle && <p className="mt-0.5 break-words text-[13.5px] text-muted">{subtitle}</p>}
+            </div>
+            <IconButton icon="close" label="বন্ধ করুন" onClick={onClose} className="-mr-2 -mt-1" />
           </div>
-          <IconButton icon="close" label="বন্ধ করুন" onClick={onClose} className="-mr-2 -mt-1" />
         </div>
-        <div className="flex-1 overflow-y-auto px-5 pb-5 pt-2">{children}</div>
+        <div className="flex-1 overscroll-contain overflow-y-auto px-5 pb-5 pt-2">{children}</div>
         {footer && <div className="safe-b border-t border-line bg-paper px-5 pt-3">{footer}</div>}
       </div>
     </div>

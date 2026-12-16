@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/Common";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Field, SectionTitle, Segmented, TextInput } from "@/components/ui";
-import { ledgerCounts, makeBackup, parseBackup } from "@/lib/backup";
+import { findOverpaid, ledgerCounts, makeBackup, parseBackup, validateLedger } from "@/lib/backup";
+import { promptInstall, useInstallState } from "@/lib/install";
+import { listSnapshots, removeSnapshot, type Snapshot } from "@/lib/safety";
 import { downloadText, transactionsCsv } from "@/lib/csv";
 import { formatNumber } from "@/lib/money";
 import { useApp } from "@/lib/store";
@@ -40,6 +42,21 @@ export default function SettingsPage() {
   };
 
   const counts = ledgerCounts(ledger);
+  const install = useInstallState();
+  const [snaps, setSnaps] = useState<Snapshot[]>([]);
+  // read after mount (localStorage) and again whenever the ledger changes (a replace creates a snapshot)
+  useEffect(() => setSnaps(listSnapshots()), [ledger]);
+  const when = (t: number) => new Date(t).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" });
+  const restoreSnap = (s: Snapshot) => {
+    let parsed: unknown = null;
+    try { parsed = JSON.parse(s.raw); } catch { /* handled below */ }
+    if (!parsed || validateLedger(parsed).length) return app.toast("এই কপি সরাসরি ফেরানো যাবে না — ডাউনলোড করে রাখুন", { tone: "error" });
+    app.askConfirm({
+      title: "এই নিরাপত্তা কপি ফিরিয়ে আনবেন?", body: "বর্তমান ডেটা বদলে যাবে (বর্তমানটিরও একটি নিরাপত্তা কপি রাখা হবে)।", confirmLabel: "ফিরিয়ে আনুন",
+      onConfirm: () => { const r = app.replaceLedger(parsed as Ledger); app.toast(r.ok ? "ফিরিয়ে আনা হয়েছে" : r.error, { tone: r.ok ? "success" : "error" }); },
+    });
+  };
+  const overpaid = findOverpaid(ledger);
 
   return (
     <div>
@@ -54,6 +71,26 @@ export default function SettingsPage() {
           <Segmented value={settings.digits} onChange={(v) => app.setSettings({ digits: v })} options={[{ value: "bn", label: "বাংলা ১২৩" }, { value: "en", label: "English 123" }]} />
         </Field>
       </Card>
+
+      {install !== "installed" && install !== "unavailable" && (
+        <>
+          <SectionTitle>হোম স্ক্রিনে রাখুন</SectionTitle>
+          <Card className="flex items-start gap-3 p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primarysoft text-primary"><Icon name="smartphone" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[16px] font-bold">অ্যাপের মতো ব্যবহার করুন</p>
+              {install === "promptable" ? (
+                <>
+                  <p className="text-[13.5px] leading-relaxed text-muted">ইনস্টল করলে আলাদা আইকনে, পুরো স্ক্রিনে এবং নেট ছাড়াই খুলবে।</p>
+                  <Button size="sm" className="mt-3" icon="download" onClick={() => promptInstall()}>ইনস্টল করুন</Button>
+                </>
+              ) : (
+                <p className="text-[13.5px] leading-relaxed text-muted">Safari-তে শেয়ার (⬆) বোতাম চেপে “Add to Home Screen” বেছে নিন।</p>
+              )}
+            </div>
+          </Card>
+        </>
+      )}
 
       <SectionTitle>ডেটা ও সিঙ্ক</SectionTitle>
       <Card className="space-y-4 p-4">
@@ -76,12 +113,12 @@ export default function SettingsPage() {
         <details className="group rounded-2xl border border-line px-3.5">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">অন্য ডিভাইসের খাতা যুক্ত করুন <Icon name="chevron-down" size={18} className="transition group-open:rotate-180" /></summary>
           <div className="space-y-3 pb-4">
-            <p className="text-[13px] text-muted">অন্য ডিভাইসের সিঙ্ক কী এখানে দিলে এই ডিভাইসের বর্তমান ডেটা সেই খাতা দিয়ে বদলে যাবে।</p>
+            <p className="text-[13px] text-muted">অন্য ডিভাইসের সিঙ্ক কী এখানে দিলে এই ডিভাইসের বর্তমান ডেটা সেই খাতা দিয়ে বদলে যাবে। বদলানোর আগে বর্তমান ডেটার একটি নিরাপত্তা কপি স্বয়ংক্রিয়ভাবে রাখা হয়।</p>
             <TextInput value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="font-mono text-[14px]" />
             <Button
               variant="outline" size="sm" disabled={keyInput.trim().length < 32}
               onClick={() => app.askConfirm({
-                title: "এই ডিভাইসের ডেটা বদলে ফেলবেন?", body: "বর্তমান ডেটা মুছে সেই কী-র খাতা বসবে। আগে ব্যাকআপ ফাইল নামিয়ে নিলে নিরাপদ।", confirmLabel: "যুক্ত করুন", danger: true,
+                title: "এই ডিভাইসের ডেটা বদলে ফেলবেন?", body: "সেই কী-র খাতা বসবে। বর্তমান ডেটা “নিরাপত্তা কপি”-তে থেকে যাবে, তবু আগে ব্যাকআপ ফাইল নামিয়ে নেওয়া ভালো।", confirmLabel: "যুক্ত করুন", danger: true,
                 onConfirm: async () => { const r = await app.connectLedger(keyInput); app.toast(r.ok ? "খাতা যুক্ত হয়েছে" : r.error, { tone: r.ok ? "success" : "error" }); if (r.ok) setKeyInput(""); },
               })}
             >যুক্ত করুন</Button>
@@ -112,7 +149,7 @@ export default function SettingsPage() {
           return (
             <div className="anim-rise rounded-2xl border border-primary/40 bg-primarysoft p-4">
               <p className="text-[15.5px] font-bold text-primary">প্রিভিউ — “{pending.name}”</p>
-              <p className="mt-1 text-[14px]">{formatNumber(c.transactions)}টি লেনদেন · {formatNumber(c.wallets)}টি ওয়ালেট · {formatNumber(c.categories)}টি ক্যাটাগরি · {formatNumber(c.payments)}টি পরিশোধ। ফাইলটি পুরোপুরি যাচাই হয়েছে।</p>
+              <p className="mt-1 text-[14px]">{formatNumber(c.transactions)}টি লেনদেন · {formatNumber(c.wallets)}টি ওয়ালেট · {formatNumber(c.categories)}টি ক্যাটাগরি · {formatNumber(c.payments)}টি পরিশোধ। ফাইলটি পুরোপুরি যাচাই হয়েছে। প্রতিস্থাপনের আগে বর্তমান ডেটার নিরাপত্তা কপি রাখা হবে।</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" icon="plus" onClick={() => { const r = app.mergeLedger(pending.ledger); app.toast(r.ok ? "ব্যাকআপ একত্র করা হয়েছে" : r.error, { tone: r.ok ? "success" : "error" }); if (r.ok) setPending(null); }}>বর্তমানের সাথে একত্র করুন</Button>
                 <Button size="sm" variant="danger" icon="refresh" onClick={() => app.askConfirm({ title: "পুরো খাতা প্রতিস্থাপন করবেন?", body: "বর্তমান সব ডেটা ফাইলের ডেটা দিয়ে বদলে যাবে।", confirmLabel: "প্রতিস্থাপন", danger: true, onConfirm: () => { const r = app.replaceLedger(pending.ledger); app.toast(r.ok ? "রিস্টোর সম্পন্ন" : r.error, { tone: r.ok ? "success" : "error" }); if (r.ok) setPending(null); } })}>প্রতিস্থাপন</Button>
@@ -122,6 +159,35 @@ export default function SettingsPage() {
           );
         })()}
       </Card>
+
+      {overpaid.length > 0 && (
+        <div role="status" className="mt-4 flex items-start gap-3 rounded-2xl bg-goldsoft p-4 text-goldink">
+          <Icon name="alert" size={20} className="mt-0.5 shrink-0" />
+          <p className="text-[14px] leading-relaxed">
+            {formatNumber(overpaid.length)}টি লেনদেনে মূল পরিমাণের বেশি পরিশোধ আছে (সম্ভবত দুই ডিভাইসে একই বাকি শোধ হয়েছে)। ওয়ালেটের ব্যালান্স প্রকৃত টাকা অনুযায়ীই আছে; “{overpaid[0].title}” সহ এগুলো বাকির খাতায় দেখে অতিরিক্ত পরিশোধ বাতিল করুন।
+          </p>
+        </div>
+      )}
+
+      {snaps.length > 0 && (
+        <>
+          <SectionTitle>নিরাপত্তা কপি</SectionTitle>
+          <Card className="divide-y divide-line">
+            {snaps.map((s) => (
+              <div key={s.at} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14.5px] font-semibold">{s.reason}</p>
+                  <p className="text-[12.5px] text-muted">{when(s.at)}</p>
+                </div>
+                <Button size="sm" variant="soft" icon="download" onClick={() => downloadText(`hishab-safety-${new Date(s.at).toISOString().slice(0, 10)}.json`, "application/json", s.raw)}>ডাউনলোড</Button>
+                <Button size="sm" variant="outline" onClick={() => restoreSnap(s)}>ফিরিয়ে আনুন</Button>
+                <Button size="sm" variant="ghost" onClick={() => { removeSnapshot(s.at); setSnaps(listSnapshots()); }}>মুছুন</Button>
+              </div>
+            ))}
+          </Card>
+          <p className="mt-2 text-[12.5px] text-muted">রিস্টোর, রিসেট বা অন্য সিঙ্ক কী যুক্ত করার আগে অ্যাপ নিজে থেকে কপি রাখে। সর্বশেষ ৩টি থাকে।</p>
+        </>
+      )}
 
       <SectionTitle>গোপনীয়তা ও নিয়ম</SectionTitle>
       <Card className="divide-y divide-line">
