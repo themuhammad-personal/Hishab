@@ -8,7 +8,8 @@ import { formatMoney, formatNumber, parseQuantity, parseTaka, poishaToInput, mil
 import { useApp } from "@/lib/store";
 import type { Kind, Priority, WalletType } from "@/lib/types";
 import { EntrySheet } from "./EntrySheet";
-import { CATEGORY_ICONS, Icon } from "./Icon";
+import { ICON_GROUPS, suggestIcon } from "@/lib/iconmap";
+import { Icon } from "./Icon";
 import { Button, CategoryBadge, ChipRow, Field, MoneyInput, Money, Segmented, Select, Sheet, TextInput, cx } from "./ui";
 
 /* ============ dispatcher ============ */
@@ -72,7 +73,7 @@ function PaySheet({ txId }: { txId: string }) {
       footer={<Button full icon="check" disabled={!valid || !walletId} onClick={submit}>{income ? "প্রাপ্তি নিশ্চিত করুন" : "পরিশোধ নিশ্চিত করুন"}</Button>}
     >
       <div className="space-y-5">
-        {error && <p role="alert" className="rounded-[10px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        {error && <p role="alert" className="rounded-[14px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
         <Field label={income ? "কত পেলেন" : "কত পরিশোধ করছেন"} error={amount > remaining ? `বাকি আছে মাত্র ${formatMoney(remaining)}` : null}>
           <MoneyInput value={amountText} onChange={(e) => setAmountText(e.target.value)} className="!h-14 text-[24px]" invalid={amount > remaining} />
         </Field>
@@ -88,7 +89,7 @@ function PaySheet({ txId }: { txId: string }) {
         <Field label="তারিখ"><TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} className="num" /></Field>
         <Field label="নোট (ঐচ্ছিক)"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} /></Field>
 
-        <div className="overflow-hidden rounded-[10px] border border-line bg-surface">
+        <div className="overflow-hidden rounded-[14px] border border-line bg-surface">
           <p className="border-b border-line bg-surface2 px-4 py-2 text-[12.5px] font-semibold tracking-wide text-muted">আগে → পরে</p>
           {[
             ["বাকি", remaining, Math.max(remaining - amount, 0)],
@@ -105,7 +106,7 @@ function PaySheet({ txId }: { txId: string }) {
           <p className="border-t border-line px-4 py-2.5 text-[13px] text-muted">মাসের {income ? "আয়" : "খরচ"} অপরিবর্তিত থাকবে — এটি নতুন {income ? "আয়" : "খরচ"} নয়।</p>
         </div>
         {!income && valid && afterBal < 0 && (
-          <p className="rounded-[10px] bg-goldsoft px-4 py-3 text-[13.5px] font-medium text-goldink">এই ওয়ালেটে এত টাকা নেই; ব্যালেন্স ঋণাত্মক হয়ে যাবে। চাইলে আগে স্থানান্তর করে নিন।</p>
+          <p className="rounded-[14px] bg-goldsoft px-4 py-3 text-[13.5px] font-medium text-goldink">এই ওয়ালেটে এত টাকা নেই; ব্যালেন্স ঋণাত্মক হয়ে যাবে। চাইলে আগে স্থানান্তর করে নিন।</p>
         )}
       </div>
     </Sheet>
@@ -127,7 +128,7 @@ function HistorySheet({ txId }: { txId: string }) {
       <div className="space-y-3">
         <div className="grid grid-cols-3 gap-2 text-center">
           {[["মূল", tx.amount, ""], [income ? "পেয়েছেন" : "দিয়েছেন", tx.amount - remaining, "text-primary"], ["বাকি", remaining, remaining ? "text-rose" : ""]].map(([l, v, c]) => (
-            <div key={String(l)} className="rounded-[12px] bg-surface2 px-2 py-3">
+            <div key={String(l)} className="rounded-[16px] bg-surface2 px-2 py-3">
               <p className="text-[12px] text-muted">{l}</p>
               <p className={cx("num text-[17px] font-semibold", c as string)}>{formatMoney(v as number)}</p>
             </div>
@@ -136,7 +137,7 @@ function HistorySheet({ txId }: { txId: string }) {
         {pays.length === 0 ? (
           <p className="py-8 text-center text-[14.5px] text-muted">এখনো কোনো পরিশোধ হয়নি।</p>
         ) : (
-          <ul className="divide-y divide-line rounded-[10px] border border-line bg-surface">
+          <ul className="divide-y divide-line rounded-[14px] border border-line bg-surface">
             {pays.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-primarysoft text-primary"><Icon name="check" size={18} /></span>
@@ -201,7 +202,7 @@ function TransferSheet({ from }: { from?: string }) {
     <Sheet title="ওয়ালেট স্থানান্তর" subtitle="আয় বা খরচ নয় — মোট ব্যালেন্স অপরিবর্তিত থাকে" onClose={closeSheet}
       footer={<Button full icon="swap" onClick={submit} disabled={!amount || fromId === toId}>স্থানান্তর করুন</Button>}>
       <div className="space-y-5">
-        {error && <p role="alert" className="rounded-[10px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        {error && <p role="alert" className="rounded-[14px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
         <Field label="কোথা থেকে">
           <Select value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} · {formatMoney(derived.balances.get(w.id) ?? 0)}</option>)}
@@ -217,7 +218,7 @@ function TransferSheet({ from }: { from?: string }) {
         <Field label="তারিখ"><TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} className="num" /></Field>
         <Field label="নোট (ঐচ্ছিক)"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} /></Field>
         {amount > 0 && toId && (
-          <div className="rounded-[12px] border border-line bg-surface p-4 text-[14.5px]">
+          <div className="rounded-[16px] border border-line bg-surface p-4 text-[14.5px]">
             <p className="num flex justify-between"><span className="text-muted">{wallets.find((w) => w.id === fromId)?.name}</span><span className={cx("font-semibold", fromBal - amount < 0 && "text-rose")}>{formatMoney(fromBal)} → {formatMoney(fromBal - amount)}</span></p>
             <p className="num mt-1.5 flex justify-between"><span className="text-muted">{wallets.find((w) => w.id === toId)?.name}</span><span className="font-semibold">{formatMoney(toBal)} → {formatMoney(toBal + amount)}</span></p>
           </div>
@@ -266,7 +267,7 @@ function WalletSheet({ id }: { id?: string }) {
       }
     >
       <div className="space-y-5">
-        {error && <p role="alert" className="rounded-[10px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        {error && <p role="alert" className="rounded-[14px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
         <Field label="ধরন">
           <ChipRow value={type} onChange={(v) => { setType(v); if (!id && !name) setColor(WALLET_TYPES.find((t) => t.value === v)!.color); }} options={WALLET_TYPES.map((t) => ({ value: t.value, label: t.label, icon: t.icon }))} />
         </Field>
@@ -300,10 +301,14 @@ function CategorySheet({ id, kind: k }: { id?: string; kind?: Kind }) {
   const [kind, setKind] = useState<Kind>(c?.kind ?? k ?? "expense");
   const [name, setName] = useState(c?.name ?? "");
   const [icon, setIcon] = useState(c?.icon ?? "tag");
+  // until an icon is picked by hand, a new category wears the one its name suggests
+  const [picked, setPicked] = useState(Boolean(id));
+  const suggested = picked ? null : suggestIcon(name);
+  const shown = suggested ?? icon;
   const [color, setColor] = useState(c?.color ?? PALETTE[0]);
   const [error, setError] = useState<string | null>(null);
   const submit = () => {
-    const r = app.saveCategory({ id, name, kind, color, icon });
+    const r = app.saveCategory({ id, name, kind, color, icon: shown });
     if (!r.ok) return setError(r.error);
     app.toast(id ? "ক্যাটাগরি হালনাগাদ হয়েছে" : "ক্যাটাগরি যোগ হয়েছে", { tone: "success" });
     app.closeSheet();
@@ -311,23 +316,31 @@ function CategorySheet({ id, kind: k }: { id?: string; kind?: Kind }) {
   return (
     <Sheet title={id ? "ক্যাটাগরি সম্পাদনা" : "নতুন ক্যাটাগরি"} onClose={app.closeSheet} footer={<Button full icon="check" onClick={submit}>সংরক্ষণ করুন</Button>}>
       <div className="space-y-5">
-        {error && <p role="alert" className="rounded-[10px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
-        <div className="flex items-center gap-3 rounded-[10px] border border-line bg-surface p-3">
-          <CategoryBadge color={color} icon={icon} size={56} />
+        {error && <p role="alert" className="rounded-[14px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        <div className="flex items-center gap-3 rounded-[14px] border border-line bg-surface p-3">
+          <CategoryBadge color={color} icon={shown} size={56} />
           <p className="text-[18px] font-semibold">{name || "ক্যাটাগরির নাম"}</p>
         </div>
         {!id && <Segmented value={kind} onChange={setKind} options={[{ value: "expense", label: "খরচ" }, { value: "income", label: "আয়" }]} />}
         <Field label="নাম"><TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></Field>
-        <Field label="আইকন">
-          <div className="grid grid-cols-6 gap-2">
-            {CATEGORY_ICONS.map((i) => (
-              <button key={i} type="button" aria-label={i} aria-pressed={icon === i} onClick={() => setIcon(i)}
-                className={cx("grid h-12 place-items-center rounded-[10px] border transition active:scale-90", icon === i ? "border-primary bg-primarysoft text-primary" : "border-line bg-surface text-muted hover:text-ink")}>
-                <Icon name={i} size={21} />
-              </button>
+        <div>
+          <p className="mb-1.5 text-[13px] font-semibold text-muted">আইকন {!picked && suggested && <span className="font-normal">· নাম দেখে বেছে দেওয়া হয়েছে</span>}</p>
+          <div className="max-h-[17.5rem] space-y-3 overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-surface p-3">
+            {ICON_GROUPS.map((g) => (
+              <div key={g.title} role="group" aria-label={g.title}>
+                <p className="mb-1.5 text-[12px] font-semibold text-muted">{g.title}</p>
+                <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+                  {g.icons.map((i) => (
+                    <button key={i} type="button" aria-label={i} aria-pressed={shown === i} onClick={() => { setIcon(i); setPicked(true); }}
+                      className={cx("grid h-11 place-items-center rounded-full border transition active:scale-90", shown === i ? "border-primary bg-primarysoft text-primary" : "border-transparent text-muted hover:bg-surface2 hover:text-ink")}>
+                      <Icon name={i} size={21} />
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
-        </Field>
+        </div>
         <Field label="রং"><ColorPicker value={color} onChange={setColor} /></Field>
       </div>
     </Sheet>
@@ -360,7 +373,7 @@ function TodoSheet({ id }: { id?: string }) {
   return (
     <Sheet title={id ? "আইটেম সম্পাদনা" : "কেনার তালিকায় যোগ"} onClose={app.closeSheet} footer={<Button full icon="check" onClick={submit}>সংরক্ষণ করুন</Button>}>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        {error && <p role="alert" className="rounded-[10px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        {error && <p role="alert" className="rounded-[14px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
         <Field label="কী কিনতে হবে"><TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="যেমন: মসুর ডাল" /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="পরিমাণ"><TextInput inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="২" className="num" /></Field>
@@ -429,7 +442,7 @@ function InsightSheet({ categoryId }: { categoryId: string }) {
   return (
     <Sheet title={cat?.name ?? "ক্যাটাগরি"} subtitle={`${monthLabel(month)} · আইটেম অনুযায়ী`} onClose={closeSheet}>
       {rows.length === 0 ? <p className="py-10 text-center text-muted">এই মাসে কোনো লেনদেন নেই।</p> : (
-        <ul className="divide-y divide-line rounded-[10px] border border-line bg-surface">
+        <ul className="divide-y divide-line rounded-[14px] border border-line bg-surface">
           {rows.map((r) => (
             <li key={r.title} className="px-4 py-3">
               <div className="flex items-baseline justify-between gap-3">
@@ -467,8 +480,8 @@ export function ConfirmDialog() {
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center p-5">
       <div className="anim-fade absolute inset-0 bg-[var(--scrim)]" onClick={close} />
-      <div role="alertdialog" aria-modal="true" aria-label={c.title} className="anim-pop paper relative w-full max-w-sm rounded-[16px] p-6 shadow-[0_24px_60px_-16px_rgba(24,12,5,.6)]">
-        <span className={cx("mb-3 grid h-12 w-12 place-items-center rounded-[12px]", c.danger ? "bg-rosesoft text-rose" : "bg-primarysoft text-primary")}>
+      <div role="alertdialog" aria-modal="true" aria-label={c.title} className="anim-pop paper relative w-full max-w-sm rounded-[22px] p-6 shadow-[0_24px_60px_-16px_rgba(24,12,5,.6)]">
+        <span className={cx("mb-3 grid h-12 w-12 place-items-center rounded-[16px]", c.danger ? "bg-rosesoft text-rose" : "bg-primarysoft text-primary")}>
           <Icon name={c.danger ? "alert" : "info"} />
         </span>
         <h2 className="text-[20px] font-semibold leading-snug">{c.title}</h2>
@@ -493,15 +506,15 @@ export function Toasts() {
   return (
     <div className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(5.6rem+var(--bottom))] z-[70] flex flex-col items-center gap-2 px-4 lg:bottom-8" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} role={t.tone === "error" ? "alert" : "status"} className={cx("anim-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-[12px] py-2 pl-4 pr-1.5 text-[14.5px] font-medium shadow-[0_14px_30px_-10px_rgba(24,12,5,.6)]",
+        <div key={t.id} role={t.tone === "error" ? "alert" : "status"} className={cx("anim-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-[16px] py-2 pl-4 pr-1.5 text-[14.5px] font-medium shadow-[0_14px_30px_-10px_rgba(24,12,5,.6)]",
           t.tone === "error" ? "bg-rose text-paper" : "bg-ink text-paper")}>
           {t.tone === "success" && <Icon name="check" size={18} />}
           <span className="flex-1 py-1">{t.message}</span>
           {t.action && (
-            <button type="button" className="h-10 rounded-[10px] px-3 font-semibold text-gold hover:bg-white/10" style={{ color: "var(--gold)" }}
+            <button type="button" className="h-10 rounded-[14px] px-3 font-semibold text-gold hover:bg-white/10" style={{ color: "var(--gold)" }}
               onClick={() => { t.action!.run(); dismissToast(t.id); }}>{t.action.label}</button>
           )}
-          <button type="button" aria-label="বন্ধ" className="grid h-10 w-10 place-items-center rounded-[10px] opacity-70 hover:bg-white/10" onClick={() => dismissToast(t.id)}><Icon name="close" size={16} /></button>
+          <button type="button" aria-label="বন্ধ" className="grid h-10 w-10 place-items-center rounded-[14px] opacity-70 hover:bg-white/10" onClick={() => dismissToast(t.id)}><Icon name="close" size={16} /></button>
         </div>
       ))}
     </div>

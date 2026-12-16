@@ -18,7 +18,7 @@ export default function ShoppingPage() {
 
   return (
     <div>
-      <PageHeader title="কেনার তালিকা" subtitle={open.length ? `${formatNumber(open.length)}টি বাকি · আনুমানিক ${formatMoney(estimate)}` : "বাজারে যাওয়ার আগে লিখে রাখুন"} />
+      <PageHeader scene="shopping" title="কেনার তালিকা" subtitle={open.length ? `${formatNumber(open.length)}টি বাকি · আনুমানিক ${formatMoney(estimate)}` : "বাজারে যাওয়ার আগে লিখে রাখুন"} />
       {open.length === 0 ? (
         <EmptyState icon="basket" title="তালিকা ফাঁকা" body="বাজারের ফর্দ এখানে লিখুন। কেনা হলে এক চাপে খরচের খাতায় তুলে ফেলা যাবে।" action={<Button icon="plus" onClick={() => app.openSheet({ type: "todo" })}>আইটেম যোগ করুন</Button>} />
       ) : (
@@ -40,7 +40,7 @@ function TodoRow({ todo: t }: { todo: Todo }) {
   const converted = Boolean(t.convertedTxId && app.derived.txById.get(t.convertedTxId) && !app.derived.txById.get(t.convertedTxId)!.deletedAt);
   const due = t.dueDate && !t.done ? dueLabel(t.dueDate) : null;
   return (
-    <li className={cx("rounded-[10px] border border-line bg-surface p-3.5 shadow-card", t.done && "opacity-70")}>
+    <li className={cx("rounded-[14px] border border-line bg-surface p-3.5 shadow-card", t.done && "opacity-70")}>
       <div className="flex items-center gap-3">
         <button
           type="button" role="checkbox" aria-checked={t.done} aria-label={t.done ? `${t.title} আবার খোলা করুন` : `${t.title} কেনা হয়েছে`}

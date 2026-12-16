@@ -20,14 +20,13 @@ export default function WalletsPage() {
 
   return (
     <div>
-      <PageHeader title="ওয়ালেট" subtitle="যেখানে আপনার টাকা আছে" />
+      <PageHeader scene="wallets" title="ওয়ালেট" subtitle="যেখানে আপনার টাকা আছে" />
 
-      <section className="cover rounded-[8px_16px_16px_8px] p-6" aria-label="মোট ব্যালেন্স">
-        <span className="ribbon right-7" aria-hidden="true" />
+      <section className="note rounded-[24px] p-6" aria-label="মোট ব্যালেন্স">
         <p className="text-[14.5px] font-semibold opacity-90">হাতে আছে · সব ওয়ালেট মিলিয়ে</p>
         <p className={cx("num mt-1 text-[42px] font-semibold leading-none", total < 0 && "text-[#ffb4a6]")}>{formatMoney(total)}</p>
         <p className="mt-3 max-w-sm text-[13px] leading-relaxed opacity-80">শুধু প্রকৃত পরিশোধ ও স্থানান্তরে বদলায় — বাকি এতে ধরা হয় না।</p>
-        <button type="button" onClick={() => app.openSheet({ type: "transfer" })} disabled={active.length < 2} className="press mt-4 inline-flex h-10 items-center gap-2 rounded-[10px] border border-[color-mix(in_srgb,var(--foil)_45%,transparent)] bg-black/15 px-4 text-[14px] font-semibold disabled:opacity-50">
+        <button type="button" onClick={() => app.openSheet({ type: "transfer" })} disabled={active.length < 2} className="press mt-4 inline-flex h-10 items-center gap-2 rounded-[14px] border border-white/30 bg-black/15 px-4 text-[14px] font-semibold disabled:opacity-50">
           <Icon name="swap" size={18} /> টাকা স্থানান্তর
         </button>
       </section>
@@ -57,7 +56,7 @@ export default function WalletsPage() {
       {transfers.length === 0 ? (
         <EmptyState art="bank" title="এখনো কোনো স্থানান্তর নেই" body="বিকাশ থেকে ক্যাশ আউট বা ব্যাংকে জমা — এক ওয়ালেট থেকে আরেকটায় টাকা সরালে এখানে লেখা থাকবে।" />
       ) : (
-        <ul className="divide-y divide-line rounded-[10px] border border-line bg-surface">
+        <ul className="divide-y divide-line rounded-[14px] border border-line bg-surface">
           {transfers.map((t) => (
             <li key={t.id} className="flex items-center gap-3 px-4 py-3">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-bluesoft text-blue"><Icon name="swap" size={18} /></span>
@@ -77,7 +76,7 @@ export default function WalletsPage() {
 
       {archived.length > 0 && (
         <>
-          <button type="button" onClick={() => setShowArchived((v) => !v)} className="mt-6 flex h-11 w-full items-center justify-between rounded-[10px] px-1 text-[15px] font-semibold text-muted">
+          <button type="button" onClick={() => setShowArchived((v) => !v)} className="mt-6 flex h-11 w-full items-center justify-between rounded-[14px] px-1 text-[15px] font-semibold text-muted">
             আর্কাইভ করা ({formatNumber(archived.length)}) <Icon name={showArchived ? "chevron-down" : "chevron-right"} size={18} />
           </button>
           {showArchived && archived.map((w) => (

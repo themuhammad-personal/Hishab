@@ -72,7 +72,7 @@ export function MunshiHost() {
       fallback={
         <div className="fixed inset-0 z-[55] grid place-items-end md:place-items-center" role="status" aria-live="polite">
           <div className="anim-fade absolute inset-0 bg-[var(--scrim)]" />
-          <div className="anim-sheet paper relative flex w-full items-center gap-3 rounded-t-[20px] px-5 py-6 md:w-auto md:rounded-[16px]">
+          <div className="anim-sheet paper relative flex w-full items-center gap-3 rounded-t-[24px] px-5 py-6 md:w-auto md:rounded-[22px]">
             <MunshiFace size={46} />
             <p className="serif text-[17px] font-semibold">মুনশি খাতা খুলছেন…</p>
           </div>

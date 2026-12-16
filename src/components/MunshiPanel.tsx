@@ -365,13 +365,13 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
       <div className="anim-fade absolute inset-0 bg-[var(--scrim)]" onClick={onClose} aria-hidden="true" />
       <section
         ref={panelRef} role="dialog" aria-modal="true" aria-label="মুনশি — হিসাবের সহকারী" tabIndex={-1}
-        className="anim-panel paper absolute inset-x-0 bottom-0 flex h-[92dvh] flex-col overflow-hidden rounded-t-[20px] shadow-[0_-10px_40px_-12px_rgba(24,12,5,.55)] outline-none md:inset-y-3 md:left-auto md:right-3 md:h-auto md:w-[440px] md:rounded-[16px]"
+        className="anim-panel paper absolute inset-x-0 bottom-0 flex h-[92dvh] flex-col overflow-hidden rounded-t-[24px] shadow-[0_-10px_40px_-12px_rgba(24,12,5,.55)] outline-none md:inset-y-3 md:left-auto md:right-3 md:h-auto md:w-[440px] md:rounded-[22px]"
       >
         <header className="flex items-center gap-3 border-b border-line px-4 pb-3 pt-3.5">
           <MunshiFace size={48} />
           <div className="min-w-0 flex-1">
             <h2 className="text-[20px] font-semibold leading-tight">মুনশি</h2>
-            <p className="flex items-center gap-1.5 truncate text-[12.5px] text-muted"><Icon name="wifi-off" size={13} /> খাতার লেখক · এই ফোনেই থাকেন, নেট লাগে না</p>
+            <p className="flex items-center gap-1.5 truncate text-[12.5px] text-muted"><Icon name="wifi-off" size={13} /> আপনার হিসাবরক্ষক · এই ফোনেই থাকেন, নেট লাগে না</p>
           </div>
           {!empty && (
             <button type="button" onClick={newPage} aria-label="নতুন পাতায় আলাপ শুরু করুন" title="নতুন পাতা" className="press grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-surface2">
@@ -381,14 +381,14 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
           <button type="button" onClick={onClose} aria-label="মুনশির খাতা বন্ধ করুন" className="press grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-surface2"><Icon name="close" /></button>
         </header>
 
-        <div className="ruled-page flex-1 space-y-4 overflow-y-auto overscroll-contain py-5 pl-[54px] pr-4 [background-attachment:local]" aria-live="polite">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5" aria-live="polite">
           {empty && (
             <div className="anim-rise">
               <Art name="munshi" width={104} className="-ml-1 mb-2 drop-shadow-[0_8px_8px_rgba(34,20,10,.2)]" />
               <p className="serif text-[21px] font-semibold leading-snug">{greeting()}! আমি মুনশি।</p>
-              <p className="mt-1 text-[15.5px] leading-relaxed">আপনার খাতা আমিই লিখে রাখি। যা করার, সহজ বাংলায় বলুন — খাতায় তোলার আগে খসড়াটা আপনাকে দেখিয়ে নেব।</p>
+              <p className="mt-1 text-[15.5px] leading-relaxed">আপনার টাকা-পয়সার হিসাব আমিই টুকে রাখি। যা করার, সহজ বাংলায় বলুন — খাতায় তোলার আগে খসড়াটা আপনাকে দেখিয়ে নেব।</p>
               <p className="mt-2 text-[13px] leading-relaxed text-muted">আমি ছোট একটা অফলাইন মডেল: হিসাবের কথা ভালো বুঝি; খবর, বাজারদর বা সাধারণ জ্ঞান জানি না। মুখে বলতে চাইলে কিবোর্ডের মাইক ব্যবহার করুন।</p>
-              <button type="button" onClick={() => setShowSkills((v) => !v)} aria-expanded={showSkills} className="press mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[10px] text-[14.5px] font-semibold text-primary">
+              <button type="button" onClick={() => setShowSkills((v) => !v)} aria-expanded={showSkills} className="press mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[14px] text-[14.5px] font-semibold text-primary">
                 <Icon name={showSkills ? "chevron-down" : "chevron-right"} size={17} /> কী কী বলা যায়
               </button>
               {showSkills && (
@@ -398,7 +398,7 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
                       <p className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-muted"><Icon name={g.icon} size={14} /> {g.title}</p>
                       <div className="flex flex-col items-start gap-1.5">
                         {g.items.map((e) => (
-                          <button key={e} type="button" onClick={() => send(e)} className="press min-h-10 rounded-[10px] border border-line bg-surface px-3 text-left text-[14.5px] hover:bg-paper">“{e}”</button>
+                          <button key={e} type="button" onClick={() => send(e)} className="press min-h-10 rounded-[14px] border border-line bg-surface px-3 text-left text-[14.5px] hover:bg-paper">“{e}”</button>
                         ))}
                       </div>
                     </div>
@@ -413,14 +413,14 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
             if (m.from === "user") {
               return (
                 <div key={m.id} className="flex justify-end">
-                  <p className="max-w-[88%] rotate-[0.4deg] whitespace-pre-line rounded-[10px] rounded-br-[2px] border border-line bg-surface px-3.5 py-2 text-[15.5px] leading-relaxed text-primary shadow-card">{m.text}</p>
+                  <p className="max-w-[86%] whitespace-pre-line rounded-[20px] rounded-br-[6px] bg-primary px-4 py-2.5 text-[15.5px] leading-relaxed text-onprimary">{m.text}</p>
                 </div>
               );
             }
             const firstOfRun = i === 0 || msgs[i - 1].from !== "bot";
             return (
-              <div key={m.id} className="anim-rise relative">
-                {firstOfRun && <MunshiFace size={30} className="absolute -left-[44px] top-0.5" />}
+              <div key={m.id} className="anim-rise relative pl-10">
+                {firstOfRun && <MunshiFace size={30} className="absolute left-0 top-0.5" />}
                 <p className="whitespace-pre-line text-[16px] leading-[1.7]">{m.text}</p>
                 {m.drafts?.map((ds) => <Voucher key={ds.draft.id} ds={ds} onConfirm={() => run(m, ds)} onCancel={() => settle(m.id, ds.draft.id, "cancelled")} />)}
                 {open.length > 1 && (
@@ -431,9 +431,9 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
           })}
 
           {thinking && (
-            <div className="relative flex h-7 items-center gap-2 text-[13.5px] text-muted" role="status" aria-label="মুনশি লিখছেন">
-              <MunshiFace size={30} className="absolute -left-[44px] top-0" />
-              <Icon name="pen" size={17} className="nib text-primary" />
+            <div className="relative flex h-8 items-center gap-2 pl-10 text-[13.5px] text-muted" role="status" aria-label="মুনশি লিখছেন">
+              <MunshiFace size={30} className="absolute left-0 top-0" />
+              <span className="coin nib grid h-5 w-5 place-items-center rounded-full"><Icon name="coins" size={11} strokeWidth={2.4} /></span>
               <span className="ink-line h-px w-16 bg-primary/70" />
             </div>
           )}
@@ -446,7 +446,7 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
               <button key={c} type="button" onClick={() => send(c)} className="press min-h-10 shrink-0 rounded-full border border-line bg-surface px-3.5 text-[13.5px] font-medium text-ink hover:bg-paper">{c}</button>
             ))}
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-1.5 rounded-[14px] border border-line bg-surface p-1.5 pl-3.5 shadow-[inset_0_1px_2px_rgba(34,20,10,.07)] transition focus-within:border-primary">
+          <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-1.5 rounded-[20px] border border-line bg-surface p-1.5 pl-3.5 shadow-[inset_0_1px_2px_rgba(34,20,10,.07)] transition focus-within:border-primary">
             <textarea
               ref={inputRef} value={input} rows={1} enterKeyHint="send"
               onChange={(e) => setInput(e.target.value)}
@@ -456,7 +456,7 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
               className="max-h-[132px] min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug outline-none placeholder:text-muted focus-visible:outline-none"
             />
             <button type="submit" disabled={!input.trim() || thinking} aria-label="পাঠান"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-primary text-onprimary transition enabled:active:scale-90 disabled:opacity-35">
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-primary text-onprimary transition enabled:active:scale-90 disabled:opacity-35">
               <Icon name="arrow-up" size={21} strokeWidth={2.4} />
             </button>
           </form>
@@ -472,7 +472,7 @@ function Voucher({ ds, onConfirm, onCancel }: { ds: DraftState; onConfirm: () =>
   const danger = isDanger(d);
   return (
     <div className="mt-3 drop-shadow-[0_6px_8px_rgba(34,20,10,.14)]">
-      <div className={cx("perforated rounded-b-[10px] border-x border-b bg-surface pt-2.5", danger ? "border-rose/45" : "border-line")}>
+      <div className={cx("perforated rounded-b-[14px] border-x border-b bg-surface pt-2.5", danger ? "border-rose/45" : "border-line")}>
         <div className="flex items-center gap-2 px-3.5 pb-2">
           <Icon name={draftIcon(d)} size={16} className={danger ? "text-rose" : "text-primary"} />
           <p className={cx("serif flex-1 text-[15px] font-semibold", danger && "text-rose")}>{d.summary}</p>

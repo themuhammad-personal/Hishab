@@ -284,7 +284,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /* ---------------- theme ---------------- */
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#18130f" : "#f3ede0");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#09130f" : "#eef3ec");
   }, [dark]);
 
   const setSettings = useCallback((p: Partial<Settings>) => {

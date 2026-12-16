@@ -19,7 +19,7 @@ export default function CategoriesPage() {
 
   return (
     <div>
-      <PageHeader title="ক্যাটাগরি" subtitle="আয়-খরচকে নিজের মতো সাজিয়ে নিন" />
+      <PageHeader scene="categories" title="ক্যাটাগরি" subtitle="আয়-খরচকে নিজের মতো সাজিয়ে নিন" />
       <Segmented value={kind} onChange={setKind} options={[{ value: "expense", label: "খরচ" }, { value: "income", label: "আয়" }]} />
       <MonthSwitcher className="mt-2" />
       <ul className="mt-2 divide-y divide-line/70">
@@ -30,7 +30,7 @@ export default function CategoriesPage() {
               <button
                 type="button"
                 onClick={() => s && app.openSheet({ type: "insight", categoryId: c.id })}
-                className="flex min-w-0 flex-1 items-center gap-3.5 rounded-[12px] py-3 text-left active:bg-surface2/60"
+                className="flex min-w-0 flex-1 items-center gap-3.5 rounded-[16px] py-3 text-left active:bg-surface2/60"
                 aria-label={`${c.name} — আইটেম অনুযায়ী দেখুন`}
               >
                 <CategoryBadge color={c.color} icon={c.icon} />

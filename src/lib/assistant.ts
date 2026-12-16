@@ -8,6 +8,7 @@
  *     applies until the user confirms, and low confidence asks instead.
  */
 import { uid } from "./defaults";
+import { suggestIcon } from "./iconmap";
 import {
   categorySpend, dueItems, monthSummary, openDueTotals, remainingOf, totalBalance,
   type Derived,
@@ -816,7 +817,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const name = titleFrom(text, amount.tokensUsed, ["ক্যাটাগরি", "category", "নতুন", "বানাও", "খুলো", "নামে", "ভাগ", "notun", "banao", "khulo"]) || "নতুন ক্যাটাগরি";
       return {
         ...base, text: "নতুন ক্যাটাগরির খসড়া করেছি।",
-        draft: { type: "category-save", id: uid(), name, kind, color: "#5B6B3A", icon: "tag",
+        draft: { type: "category-save", id: uid(), name, kind, color: "#5B6B3A", icon: suggestIcon(name) ?? "tag",
           summary: "নতুন ক্যাটাগরি", lines: [["নাম", name], ["ধরন", kind === "income" ? "আয়" : "খরচ"]] },
       };
     }

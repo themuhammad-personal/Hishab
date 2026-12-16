@@ -64,7 +64,7 @@ function TransactionsView({ initial }: { initial: Initial }) {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader scene="transactions"
         title="লেনদেন"
         subtitle={`${formatNumber(rows.length)}টি এন্ট্রি`}
         actions={<IconButton icon="download" label={scope === "month" ? "এ মাসের লেনদেন CSV ফাইলে নামান" : "সব লেনদেন CSV ফাইলে নামান"} onClick={() => app.exportCsv(scope === "month" ? month : undefined)} />}
@@ -78,7 +78,7 @@ function TransactionsView({ initial }: { initial: Initial }) {
         </div>
         <button
           type="button" aria-label="ক্যাটাগরি ও ওয়ালেট দিয়ে ছাঁকুন" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}
-          className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-[10px] border transition", showFilters || cat || wallet ? "border-primary bg-primarysoft text-primary" : "border-line bg-surface")}
+          className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-[14px] border transition", showFilters || cat || wallet ? "border-primary bg-primarysoft text-primary" : "border-line bg-surface")}
         >
           <Icon name="filter" size={19} />
         </button>
@@ -92,7 +92,7 @@ function TransactionsView({ initial }: { initial: Initial }) {
       </div>
 
       {showFilters && (
-        <div className="anim-rise mt-3 grid grid-cols-2 gap-3 rounded-[10px] border border-line bg-surface p-3">
+        <div className="anim-rise mt-3 grid grid-cols-2 gap-3 rounded-[14px] border border-line bg-surface p-3">
           <Select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="ক্যাটাগরি">
             <option value="">সব ক্যাটাগরি</option>
             {ledger.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -101,7 +101,7 @@ function TransactionsView({ initial }: { initial: Initial }) {
             <option value="">সব ওয়ালেট</option>
             {ledger.wallets.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </Select>
-          <button type="button" onClick={() => setScope(scope === "month" ? "all" : "month")} className="col-span-2 h-11 rounded-[12px] bg-surface2 text-[14px] font-semibold text-primary">
+          <button type="button" onClick={() => setScope(scope === "month" ? "all" : "month")} className="col-span-2 h-11 rounded-[16px] bg-surface2 text-[14px] font-semibold text-primary">
             {scope === "month" ? "সব মাসের লেনদেন দেখুন" : "শুধু নির্বাচিত মাস দেখুন"}
           </button>
         </div>

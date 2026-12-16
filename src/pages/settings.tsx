@@ -108,12 +108,12 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="সেটিংস" subtitle="খাতার যত্ন, কপি আর চেহারা" />
+      <PageHeader scene="settings" title="সেটিংস" subtitle="খাতার যত্ন, কপি আর চেহারা" />
 
       {/* where the data lives — said first, because everything else on this page follows from it */}
       <Card className="overflow-hidden">
         <div className="flex items-start gap-3.5 p-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-primarysoft text-primary"><Icon name="device" /></span>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] bg-primarysoft text-primary"><Icon name="device" /></span>
           <div className="min-w-0 flex-1">
             <h2 className="text-[17px] font-semibold leading-snug">আপনার খাতা শুধু এই ডিভাইসে থাকে</h2>
             <p className="mt-1 text-[14px] leading-relaxed text-muted">কোনো অ্যাকাউন্ট, সার্ভার বা সিঙ্ক নেই; একটি হিসাবও ইন্টারনেটে যায় না। তাই খাতার দায়িত্বও এই ডিভাইসের: ফোন হারালে, অ্যাপ বা ব্রাউজারের ডেটা মুছলে খাতা ফেরানোর একমাত্র পথ আপনার রাখা <b className="text-ink">ব্যাকআপ ফাইল</b>।</p>
@@ -146,14 +146,14 @@ export default function SettingsPage() {
             <Button variant="soft" icon="download" onClick={() => app.exportCsv()}>লেনদেনের CSV নামান</Button>
             <Button ref={importBtn} variant="outline" icon="upload" className="sm:col-span-2" onClick={() => fileRef.current?.click()}>ফাইল থেকে খাতায় আনুন</Button>
           </div>
-          <dl className="grid gap-1.5 rounded-[12px] bg-surface2/70 p-3 text-[13px] leading-snug">
+          <dl className="grid gap-1.5 rounded-[16px] bg-surface2/70 p-3 text-[13px] leading-snug">
             <div className="flex gap-2"><dt className="w-12 shrink-0 font-semibold">JSON</dt><dd className="text-muted">পুরো খাতা — ওয়ালেট, বাকি, পরিশোধ, বাজেট, তালিকা। ফেরালে সব হুবহু ফিরে আসে।</dd></div>
             <div className="flex gap-2"><dt className="w-12 shrink-0 font-semibold">CSV</dt><dd className="text-muted">এক্সেলে খোলার মতো লেনদেনের তালিকা। আনলে শুধু নতুন লেনদেনগুলো যোগ হয়।</dd></div>
           </dl>
           <input ref={fileRef} type="file" accept="application/json,.json,text/csv,.csv" className="sr-only" tabIndex={-1} onChange={(e) => onFile(e.target.files?.[0])} aria-label="ব্যাকআপ বা CSV ফাইল বেছে নিন" />
 
           {importErrors.length > 0 && (
-            <div role="alert" className="rounded-[12px] bg-rosesoft p-4 text-rose">
+            <div role="alert" className="rounded-[16px] bg-rosesoft p-4 text-rose">
               <p className="font-semibold">ফাইলটি খাতায় আনা যাবে না</p>
               <ul className="mt-1 list-disc pl-5 text-[13.5px]">{importErrors.map((e) => <li key={e}>{e}</li>)}</ul>
               <p className="mt-2 text-[13px] opacity-90">খাতার কিছুই বদলায়নি।</p>
@@ -162,7 +162,7 @@ export default function SettingsPage() {
           {pending && (() => {
             const c = ledgerCounts(pending.ledger);
             return (
-              <div className="anim-rise rounded-[12px] border border-primary/40 bg-primarysoft p-4">
+              <div className="anim-rise rounded-[16px] border border-primary/40 bg-primarysoft p-4">
                 <p className="text-[15.5px] font-semibold text-primary">ফাইলে যা আছে — “{pending.name}”</p>
                 <p className="num mt-1 text-[14px] leading-relaxed">{formatNumber(c.transactions)}টি লেনদেন · {formatNumber(c.wallets)}টি ওয়ালেট · {formatNumber(c.categories)}টি ক্যাটাগরি · {formatNumber(c.payments)}টি পরিশোধ। ফাইলটি পুরোপুরি যাচাই হয়েছে।</p>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-muted"><b className="text-ink">মিলিয়ে নিন</b> — এই খাতার সাথে যোগ হবে, কিছু হারাবে না। <b className="text-ink">বদলে দিন</b> — এই খাতা সরে ফাইলের খাতা বসবে (আগেরটির নিরাপত্তা কপি থাকবে)।</p>
@@ -175,7 +175,7 @@ export default function SettingsPage() {
             );
           })()}
           {csvPending && (
-            <div className="anim-rise rounded-[12px] border border-primary/40 bg-primarysoft p-4">
+            <div className="anim-rise rounded-[16px] border border-primary/40 bg-primarysoft p-4">
               <p className="text-[15.5px] font-semibold text-primary">CSV-তে যা আছে — “{csvPending.name}”</p>
               <p className="num mt-1 text-[14px] leading-relaxed">
                 {formatNumber(csvPending.rows.length)}টি সারি: {formatNumber(csvPending.added)}টি নতুন লেনদেন যোগ হবে
@@ -194,7 +194,7 @@ export default function SettingsPage() {
       </div>
 
       {overpaid.length > 0 && (
-        <div role="status" className="mt-4 flex items-start gap-3 rounded-[12px] bg-goldsoft p-4 text-goldink">
+        <div role="status" className="mt-4 flex items-start gap-3 rounded-[16px] bg-goldsoft p-4 text-goldink">
           <Icon name="alert" size={20} className="mt-0.5 shrink-0" />
           <p className="num text-[14px] leading-relaxed">
             {formatNumber(overpaid.length)}টি লেনদেনে মূল পরিমাণের বেশি পরিশোধ লেখা আছে (সম্ভবত দুটি ব্যাকআপ মেলানোর সময় একই বাকি দুবার শোধ ধরা হয়েছে)। ওয়ালেটের ব্যালান্স প্রকৃত টাকা অনুযায়ীই আছে; “{overpaid[0].title}” সহ এগুলো বাকির খাতায় দেখে বাড়তি পরিশোধ বাতিল করুন।
@@ -246,7 +246,7 @@ export default function SettingsPage() {
         <div id="install" className="scroll-mt-20">
           <SectionTitle icon="smartphone">হোম স্ক্রিনে রাখুন</SectionTitle>
           <Card className={cx("flex items-start gap-3 p-4", ring("install"))}>
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-primarysoft text-primary"><Icon name="smartphone" /></span>
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] bg-primarysoft text-primary"><Icon name="smartphone" /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[16px] font-semibold">অ্যাপের মতো ব্যবহার করুন</p>
               {install === "promptable" ? (
@@ -284,9 +284,9 @@ export default function SettingsPage() {
       </Card>
 
       <p className="mt-9 text-center text-[12.5px] leading-relaxed text-muted">
-        হিসাব ২.০ · আপনার খাতা, আপনার যন্ত্রে<br />
+        হিসাব ২.১ · আপনার টাকা, আপনার হিসাব, আপনার যন্ত্রে<br />
         দিনলিপির আপন বোন — একটি ডায়েরি, অন্যটি হিসাবের খাতা<br />
-        হরফ: Hind Siliguri, Tiro Bangla, Noto Serif Bengali (SIL OFL) ও Li Alinur Saikat
+        হরফ: Hind Siliguri, Tiro Bangla, Noto Serif Bengali (SIL OFL) ও Hadi Rounded · আইকন: Lucide (ISC)
       </p>
     </div>
   );

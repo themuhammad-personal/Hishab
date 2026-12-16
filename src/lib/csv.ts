@@ -1,5 +1,6 @@
 import { isValidDate } from "./dates";
 import { uid } from "./defaults";
+import { suggestIcon } from "./iconmap";
 import { normalizeDigits, parseTaka, poishaToDecimal } from "./money";
 import { paidOf, remainingOf, type Derived } from "./accounting";
 import type { Kind, Ledger, Tx } from "./types";
@@ -181,7 +182,7 @@ export function mergeCsvRows(base: Ledger, rows: CsvRow[], now = Date.now()): Cs
     const title = r.title || cat?.name || r.category || (r.kind === "expense" ? "খরচ" : "আয়");
     if (seen.has(key({ ...r, title }))) { skipped++; return; }
     if (!cat) {
-      cat = { id: uid(), name: r.category || (r.kind === "expense" ? "অন্যান্য" : "অন্যান্য আয়"), kind: r.kind, color: "#5B6B3A", icon: "tag", sortOrder: l.categories.length, archived: false, createdAt: ts, updatedAt: ts };
+      cat = { id: uid(), name: r.category || (r.kind === "expense" ? "অন্যান্য" : "অন্যান্য আয়"), kind: r.kind, color: "#5B6B3A", icon: suggestIcon(r.category) ?? "tag", sortOrder: l.categories.length, archived: false, createdAt: ts, updatedAt: ts };
       l.categories.push(cat);
       newCategories++;
     }

@@ -31,15 +31,15 @@ export default function DuesPage() {
 
   return (
     <div>
-      <PageHeader title="বাকির খাতা" subtitle="দেনা, পাওনা ও আংশিক পরিশোধ এক জায়গায়" />
+      <PageHeader scene="dues" title="বাকির খাতা" subtitle="দেনা, পাওনা ও আংশিক পরিশোধ এক জায়গায়" />
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-[10px] border border-line bg-rosesoft p-4">
+        <div className="rounded-[14px] border border-line bg-rosesoft p-4">
           <p className="text-[14px] text-muted">আমি দেব</p>
           <p className="num mt-1 text-[28px] font-bold leading-tight text-rose">{formatMoney(totals.payable)}</p>
           <p className="text-[13px] text-muted">{formatNumber(totals.payableCount)}টি বাকি</p>
         </div>
-        <div className="rounded-[10px] border border-line bg-primarysoft p-4">
+        <div className="rounded-[14px] border border-line bg-primarysoft p-4">
           <p className="text-[14px] text-muted">আমি পাব</p>
           <p className="num mt-1 text-[28px] font-bold leading-tight text-primary">{formatMoney(totals.receivable)}</p>
           <p className="text-[13px] text-muted">{formatNumber(totals.receivableCount)}টি পাওনা</p>
@@ -76,7 +76,7 @@ export default function DuesPage() {
         </button>
       )}
 
-      <div className="mt-6 flex gap-3 rounded-[10px] bg-goldsoft p-4 text-goldink">
+      <div className="mt-6 flex gap-3 rounded-[14px] bg-goldsoft p-4 text-goldink">
         <Icon name="calendar" className="mt-0.5 shrink-0" />
         <div>
           <p className="text-[15.5px] font-bold">তারিখ মনে রাখতে</p>
@@ -95,7 +95,7 @@ function DueCard({ item }: { item: DueItem }) {
   const pct = Math.round((paid * 100) / tx.amount);
   const due = tx.dueDate && remaining > 0 ? dueLabel(tx.dueDate) : null;
   return (
-    <article className={cx("rounded-[12px] border bg-surface p-4 shadow-card", due?.overdue ? "border-rose/50" : "border-line")}>
+    <article className={cx("rounded-[16px] border bg-surface p-4 shadow-card", due?.overdue ? "border-rose/50" : "border-line")}>
       <div className="flex items-start gap-3.5">
         <CategoryBadge color={cat?.color ?? "#A83E3E"} icon={cat?.icon ?? "receipt"} />
         <div className="min-w-0 flex-1">
@@ -120,7 +120,7 @@ function DueCard({ item }: { item: DueItem }) {
         )}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-line/70 pt-3">
-        <button type="button" onClick={() => app.openSheet({ type: "history", txId: tx.id })} className="h-11 rounded-[10px] px-1 text-[15px] font-bold text-primary hover:underline">
+        <button type="button" onClick={() => app.openSheet({ type: "history", txId: tx.id })} className="h-11 rounded-[14px] px-1 text-[15px] font-bold text-primary hover:underline">
           {paid > 0 ? "পরিশোধের ইতিহাস" : "ইতিহাস"}
         </button>
         <div className="flex gap-2">

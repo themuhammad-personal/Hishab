@@ -65,13 +65,13 @@ function SideContent({ onClose, drawer }: { onClose?: () => void; drawer?: boole
         <Link to="/" onClick={onClose} className="flex min-w-0 items-center gap-3" aria-label="হিসাব — হোমে যান">
           <Logo size={42} />
           <span className="min-w-0">
-            <Wordmark className="block text-[31px]" />
+            <Wordmark animated className="block text-[30px]" />
             <span className="num mt-1 block truncate text-[12.5px] text-muted">{formatDateLong(today)}</span>
             <span className="num block truncate text-[12px] text-muted">{banglaDate(today).text} বঙ্গাব্দ</span>
           </span>
         </Link>
         {drawer && (
-          <button type="button" onClick={onClose} aria-label="সাইডবার বন্ধ করুন" className="press -mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-surface2">
+          <button type="button" onClick={onClose} aria-label="সাইডবার বন্ধ করুন" className="press -mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-muted hover:bg-surface2">
             <Icon name="close" size={21} />
           </button>
         )}
@@ -81,7 +81,7 @@ function SideContent({ onClose, drawer }: { onClose?: () => void; drawer?: boole
         <div className="px-3 pt-4">
           <button
             type="button" onClick={add.run}
-            className="press flex h-12 w-full items-center gap-2.5 rounded-[10px] bg-primary px-4 text-[15.5px] font-semibold text-onprimary shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_10px_18px_-12px_var(--primary)] hover:brightness-110"
+            className="press flex h-12 w-full items-center gap-2.5 rounded-[14px] bg-primary px-4 text-[15.5px] font-semibold text-onprimary shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_10px_18px_-12px_var(--primary)] hover:brightness-110"
           >
             <Icon name="plus" size={20} strokeWidth={2.3} />
             <span className="flex-1 text-left">{add.label}</span>
@@ -97,11 +97,11 @@ function SideContent({ onClose, drawer }: { onClose?: () => void; drawer?: boole
             <Link
               key={n.href} to={n.href} onClick={onClose} aria-current={active ? "page" : undefined}
               className={cx(
-                "press group flex min-h-12 items-center gap-3 rounded-[9px] border-b border-line/60 px-2.5 text-[15.5px] last:border-b-0",
-                active ? "bg-paper font-semibold text-primary shadow-[inset_2.5px_0_0_var(--primary)]" : "font-medium text-ink hover:bg-surface2/70",
+                "press group flex min-h-[52px] items-center gap-3 rounded-[16px] px-2 text-[15.5px]",
+                active ? "bg-primarysoft font-semibold text-primary" : "font-medium text-ink hover:bg-surface2/70",
               )}
             >
-              <Icon name={n.icon} size={20} strokeWidth={active ? 2.1 : 1.8} className={active ? "text-primary" : "text-muted group-hover:text-primary"} />
+              <span className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors", active ? "bg-primary text-onprimary" : "bg-surface2 text-primary")}><Icon name={n.icon} size={19} /></span>
               <span className="flex-1">{n.label}</span>
               {n.href === "/dues" && dueCount > 0 && (
                 <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1.5 text-[11.5px] font-semibold text-paper" aria-label={`${formatNumber(dueCount)}টি খোলা বাকি`}>{formatNumber(dueCount)}</span>
@@ -114,13 +114,13 @@ function SideContent({ onClose, drawer }: { onClose?: () => void; drawer?: boole
 
       {/* the same bazaar as the home scene, kept small: the drawer is a page of the same book */}
       <div className="relative mt-auto min-h-0 flex-1 overflow-hidden" aria-hidden="true">
-        <img src={asset(`scene/${night ? "night" : "day"}-sm.avif`)} alt="" loading="lazy" decoding="async" className="side-paint absolute inset-x-0 bottom-0 h-[min(100%,210px)] w-full object-cover object-[78%_70%] opacity-90" />
+        <img src={asset(`scene/home-${night ? "night" : "day"}-sm.avif`)} alt="" loading="lazy" decoding="async" className="side-paint absolute inset-x-0 bottom-0 h-[min(100%,210px)] w-full object-cover object-[78%_70%] opacity-90" />
       </div>
 
       <div className="border-t border-line px-3 pt-2">
         <Link
           to="/settings" onClick={onClose} aria-current={settingsActive ? "page" : undefined}
-          className={cx("press flex min-h-12 items-center gap-3 rounded-[9px] px-2.5 text-[15px]", settingsActive ? "bg-paper font-semibold text-primary" : "font-medium text-ink hover:bg-surface2/70")}
+          className={cx("press flex min-h-12 items-center gap-3 rounded-[12px] px-2.5 text-[15px]", settingsActive ? "bg-paper font-semibold text-primary" : "font-medium text-ink hover:bg-surface2/70")}
         >
           <Icon name="settings" size={20} className={settingsActive ? "text-primary" : "text-muted"} />
           <span className="flex-1">সেটিংস ও ব্যাকআপ</span>
@@ -231,20 +231,20 @@ function Masthead() {
       { action: { label: "ব্যাকআপ নিন", run: () => { app.exportBackup(); app.toast("ব্যাকআপ ফাইল নামানো হয়েছে — ফোনের বাইরেও একটি কপি রাখুন", { tone: "success" }); } } },
     );
   return (
-    <header className="no-print paper sticky top-0 z-30 flex h-[calc(56px+var(--top))] items-center justify-between gap-2 px-3 pt-[var(--top)] after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-line lg:hidden">
+    <header className="no-print bar sticky top-0 z-30 flex h-[calc(56px+var(--top))] items-center justify-between gap-2 px-3 pt-[var(--top)] after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-line lg:hidden">
       <button
         type="button" onClick={() => setMenuOpen(true)} aria-controls="sidebar" aria-expanded={menuOpen} aria-label="সাইডবার খুলুন"
-        className="press grid h-11 w-11 place-items-center rounded-[10px] text-primary hover:bg-surface2 aria-expanded:bg-surface2"
+        className="press grid h-11 w-11 place-items-center rounded-[14px] text-primary hover:bg-surface2 aria-expanded:bg-surface2"
       >
-        <Icon name="ellipsis" size={26} strokeWidth={3} />
+        <Icon name="menu" size={24} strokeWidth={2.2} />
       </button>
       <Link to="/" aria-label="হিসাব — হোমে যান" className="flex items-center gap-2">
-        <Logo size={27} />
-        <Wordmark className="pt-1 text-[33px]" />
+        <Logo size={30} />
+        <Wordmark animated className="text-[30px]" />
       </Link>
       <button
         type="button" onClick={explain} aria-label={due ? "ডেটা শুধু এই ডিভাইসে — ব্যাকআপ নেওয়ার সময় হয়েছে" : "ডেটা শুধু এই ডিভাইসে সংরক্ষিত"}
-        className="press relative grid h-11 w-11 place-items-center rounded-[10px] text-muted hover:bg-surface2"
+        className="press relative grid h-11 w-11 place-items-center rounded-[14px] text-muted hover:bg-surface2"
       >
         <Icon name="device" size={21} />
         {due && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-[var(--paper)]" aria-hidden="true" />}
@@ -282,7 +282,7 @@ function Dock() {
         {tab("/", "হোম", "home")}
         {tab("/transactions", "লেনদেন", "list")}
         <button type="button" onClick={add.run} aria-label={add.label} className="group flex h-[58px] flex-col items-center justify-end gap-0.5 pb-[5px] text-[11px] font-semibold text-primary">
-          <span className="-mt-6 grid h-[52px] w-[52px] place-items-center rounded-full bg-primary text-onprimary shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_10px_18px_-8px_var(--primary)] ring-[5px] ring-[var(--surface)] transition-transform duration-200 group-active:scale-90">
+          <span className="coin -mt-7 grid h-[56px] w-[56px] place-items-center rounded-full ring-[5px] ring-[var(--surface)] transition-transform duration-200 group-active:scale-90">
             <Icon name="plus" size={26} strokeWidth={2.4} />
           </span>
           <span className="max-w-full truncate px-0.5 leading-tight" aria-hidden="true">{add.label}</span>
@@ -340,13 +340,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <div className="desk no-print" aria-hidden="true" />
-      <div className="paper sheet-on-desk relative z-[1] mx-auto flex min-h-dvh w-full lg:max-w-[1100px]">
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-[10px] focus:bg-primary focus:px-4 focus:py-2 focus:text-onprimary">
+      <div className="relative mx-auto flex min-h-dvh w-full lg:max-w-[1120px]">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-[14px] focus:bg-primary focus:px-4 focus:py-2 focus:text-onprimary">
           মূল অংশে যান
         </a>
 
-        <aside className="side no-print sticky top-0 hidden h-dvh w-[286px] shrink-0 flex-col overflow-y-auto border-r border-line pb-3 pt-5 lg:flex">
+        <aside className="side no-print sticky top-0 hidden h-dvh w-[292px] shrink-0 flex-col overflow-y-auto border-r border-line pb-3 pt-5 lg:flex">
           <SideContent />
         </aside>
 

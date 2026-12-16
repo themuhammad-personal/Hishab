@@ -44,7 +44,7 @@ export function Button({ variant = "primary", size = "md", icon, full, className
     <button
       {...rest}
       className={cx(
-        "press inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold disabled:pointer-events-none disabled:opacity-45",
+        "press inline-flex items-center justify-center gap-2 rounded-[14px] font-semibold disabled:pointer-events-none disabled:opacity-45",
         v, s, full && "w-full", className,
       )}
     >
@@ -70,19 +70,18 @@ export function IconButton({ icon, label, className, size = 22, ...rest }: Butto
 /* ---------------- surfaces ---------------- */
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={cx("rounded-[14px] border border-line bg-surface shadow-card", className)}>
+    <div {...rest} className={cx("rounded-[20px] border border-line bg-surface shadow-card", className)}>
       {children}
     </div>
   );
 }
 
-/** Section heading in the family's hand-ruled style: title, a hairline with a dot, an optional quiet action. */
+/** Section heading: a small gold token, the title, and an optional quiet action on the right. */
 export function SectionTitle({ children, action, icon }: { children: ReactNode; action?: ReactNode; icon?: string }) {
   return (
-    <div className="mb-3 mt-9 flex items-center gap-3 first:mt-0">
-      {icon && <Icon name={icon} size={19} className="shrink-0 text-muted" />}
-      <h2 className="shrink-0 text-[19px] font-semibold leading-tight">{children}</h2>
-      <span className="rule-dot" aria-hidden="true" />
+    <div className="mb-3 mt-8 flex items-center gap-2.5 first:mt-0">
+      {icon && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-goldsoft text-goldink"><Icon name={icon} size={17} /></span>}
+      <h2 className="min-w-0 flex-1 truncate text-[18px] font-semibold leading-tight">{children}</h2>
       {action}
     </div>
   );
@@ -95,12 +94,13 @@ export function Money({ value, className, sign, symbol }: { value: number; class
 export function CategoryBadge({ color, icon, size = 48 }: { color: string; icon: string; size?: number }) {
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-[13px]"
+      className="grid shrink-0 place-items-center rounded-full"
       style={{
         width: size, height: size,
         background: `color-mix(in srgb, ${color} 15%, var(--surface))`,
         color: `color-mix(in srgb, ${color} 74%, var(--ink))`,
-        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 26%, transparent), inset 0 1px 0 rgba(255,255,255,.35)`,
+        // a token struck like a coin: rim, gap, inner ring
+        boxShadow: `inset 0 0 0 1.5px color-mix(in srgb, ${color} 34%, transparent), inset 0 0 0 3.5px color-mix(in srgb, ${color} 15%, var(--surface)), inset 0 0 0 4.5px color-mix(in srgb, ${color} 20%, transparent)`,
       }}
     >
       <Icon name={icon} size={Math.round(size * 0.46)} />
@@ -122,7 +122,7 @@ export function EmptyState({ icon, art, title, body, action }: { icon?: string; 
   return (
     <div className="anim-rise flex flex-col items-center px-6 py-10 text-center">
       {art ? <Art name={art} width={128} className="mb-4 drop-shadow-[0_10px_10px_rgba(34,20,10,.18)]" /> : icon ? (
-        <span className="mb-4 grid h-16 w-16 place-items-center rounded-[18px] bg-primarysoft text-primary"><Icon name={icon} size={30} /></span>
+        <span className="mb-4 grid h-16 w-16 place-items-center rounded-[22px] bg-primarysoft text-primary"><Icon name={icon} size={30} /></span>
       ) : null}
       <p className="serif text-[19px] font-semibold">{title}</p>
       {body && <p className="mt-1.5 max-w-[19rem] text-[14.5px] leading-relaxed text-muted">{body}</p>}
@@ -160,7 +160,7 @@ export function Field({ label, error, hint, children, className }: { label: stri
 }
 
 const control =
-  "w-full rounded-[10px] border border-line bg-surface px-4 text-[16px] text-ink shadow-[inset_0_1px_2px_rgba(34,20,10,.06)] transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25";
+  "w-full rounded-[14px] border border-line bg-surface px-4 text-[16px] text-ink shadow-[inset_0_1px_2px_rgba(34,20,10,.06)] transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25";
 
 export function TextInput({ className, invalid, ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   return <input {...rest} aria-invalid={invalid || undefined} className={cx(control, "h-12", invalid && "border-rose", className)} />;
@@ -199,7 +199,7 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
 
 export function Segmented<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; badge?: string | number }[]; className?: string }) {
   return (
-    <div role="tablist" className={cx("grid gap-1 rounded-[12px] bg-surface2 p-1 shadow-[inset_0_1px_2px_rgba(34,20,10,.08)]", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0,1fr))` }}>
+    <div role="tablist" className={cx("grid gap-1 rounded-[16px] bg-surface2 p-1 shadow-[inset_0_1px_2px_rgba(34,20,10,.08)]", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0,1fr))` }}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -208,7 +208,7 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
           type="button"
           onClick={() => onChange(o.value)}
           className={cx(
-            "h-11 rounded-[9px] px-2 text-[14.5px] font-semibold transition",
+            "h-11 rounded-[12px] px-2 text-[14.5px] font-semibold transition",
             value === o.value ? "bg-surface text-primary shadow-[0_1px_3px_rgba(34,20,10,.16)]" : "text-muted hover:text-ink",
           )}
         >
@@ -232,7 +232,7 @@ export function ChipRow<T extends string>({ value, onChange, options }: { value:
             onClick={() => onChange(o.value)}
             aria-pressed={on}
             className={cx(
-              "press inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border px-3.5 text-[14.5px] font-medium",
+              "press inline-flex min-h-[44px] items-center gap-1.5 rounded-[14px] border px-3.5 text-[14.5px] font-medium",
               on ? "border-primary bg-primarysoft text-primary" : "border-line bg-surface text-ink hover:bg-surface2",
             )}
           >
@@ -328,7 +328,7 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
           if (e.target === e.currentTarget) e.currentTarget.classList.remove("anim-sheet");
         }}
         className={cx(
-          "anim-sheet paper relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[20px] shadow-[0_-10px_40px_-12px_rgba(24,12,5,.5)] outline-none md:max-h-[88dvh] md:rounded-[16px]",
+          "anim-sheet paper relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[24px] shadow-[0_-10px_40px_-12px_rgba(24,12,5,.5)] outline-none md:max-h-[88dvh] md:rounded-[22px]",
           wide ? "md:max-w-2xl" : "md:max-w-lg",
         )}
       >
@@ -350,5 +350,5 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("skeleton rounded-[12px]", className)} />;
+  return <div className={cx("skeleton rounded-[16px]", className)} />;
 }

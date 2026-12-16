@@ -30,12 +30,12 @@ export function TransactionRow({ tx, expandable = true, showDate = true }: { tx:
   const due = tx.dueDate && remaining > 0 ? dueLabel(tx.dueDate) : null;
 
   return (
-    <div className={cx("rounded-[10px] transition", open && "bg-surface shadow-card ring-1 ring-line")}>
+    <div className={cx("rounded-[14px] transition", open && "bg-surface shadow-card ring-1 ring-line")}>
       <button
         type="button"
         onClick={() => expandable && setOpen((v) => !v)}
         aria-expanded={expandable ? open : undefined}
-        className="flex w-full items-center gap-3.5 rounded-[10px] px-1 py-3 text-left active:bg-surface2/60 sm:px-2"
+        className="flex w-full items-center gap-3.5 rounded-[14px] px-1 py-3 text-left active:bg-surface2/60 sm:px-2"
       >
         <CategoryBadge color={cat?.color ?? "#5B6B3A"} icon={cat?.icon ?? "tag"} />
         <span className="min-w-0 flex-1">
@@ -60,7 +60,7 @@ export function TransactionRow({ tx, expandable = true, showDate = true }: { tx:
             {due && <Pill tone={due.overdue ? "bad" : due.soon ? "warn" : "info"}><Icon name="calendar" size={13} /> {due.text}</Pill>}
             {tx.qtyMilli && tx.unitPrice ? <Pill tone="info">{formatQuantity(tx.qtyMilli)} {tx.unit ?? ""} × {formatMoney(tx.unitPrice)}</Pill> : null}
           </div>
-          {tx.note && <p className="rounded-[10px] bg-surface2 px-3.5 py-2.5 text-[14px] leading-relaxed text-muted">{tx.note}</p>}
+          {tx.note && <p className="rounded-[14px] bg-surface2 px-3.5 py-2.5 text-[14px] leading-relaxed text-muted">{tx.note}</p>}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="soft" icon="edit" onClick={() => app.openSheet({ type: "entry", txId: tx.id })}>সম্পাদনা</Button>
             {remaining > 0 && (

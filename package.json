@@ -1,7 +1,7 @@
 {
   "name": "hishab",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "description": "হিসাব — বাংলা-প্রথম, সম্পূর্ণ অফলাইন ব্যক্তিগত হিসাবের খাতা (static PWA)",
   "scripts": {

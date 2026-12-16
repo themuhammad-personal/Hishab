@@ -39,7 +39,7 @@ export default function ReportsPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader scene="reports"
         title="রিপোর্ট"
         subtitle="কোথায় কত গেল, এক নজরে"
         actions={<IconButton icon="download" label="এ মাসের CSV" onClick={() => downloadText(`hishab-${month}.csv`, "text/csv", transactionsCsv(ledger, derived, month))} />}
@@ -78,7 +78,7 @@ export default function ReportsPage() {
                     <button
                       type="button" disabled={sl.id === "other"}
                       onClick={() => sl.id && app.openSheet({ type: "insight", categoryId: sl.id })}
-                      className="flex min-h-12 w-full items-center gap-3 rounded-[10px] px-2 text-left hover:bg-surface2 disabled:hover:bg-transparent"
+                      className="flex min-h-12 w-full items-center gap-3 rounded-[14px] px-2 text-left hover:bg-surface2 disabled:hover:bg-transparent"
                     >
                       <span className="h-3.5 w-3.5 shrink-0 rounded-[5px]" style={{ background: sl.color }} />
                       <span className="flex-1 truncate text-[15.5px] font-medium">{sl.label}</span>
