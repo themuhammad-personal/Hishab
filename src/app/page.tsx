@@ -129,8 +129,8 @@ export default function HomePage() {
         {[
           { label: "নতুন আয়", icon: "arrow-down-left", run: () => app.openSheet({ type: "entry", kind: "income" }) },
           { label: "স্থানান্তর", icon: "swap", run: () => app.openSheet({ type: "transfer" }) },
-          { label: "সহকারী", icon: "sparkle", href: "/assistant" },
-          { label: "রিপোর্ট", icon: "chart", href: "/reports" },
+          { label: "বাকি লিখুন", icon: "receipt", run: () => app.openSheet({ type: "entry", direction: "payable" }) },
+          { label: "কেনার তালিকা", icon: "basket", href: "/shopping" },
         ].map((q) => {
           const inner = (
             <>
@@ -148,8 +148,8 @@ export default function HomePage() {
         <EmptyState
           icon="book"
           title="খাতা এখনো ফাঁকা"
-          body="প্রথম লেনদেনটি লিখে ফেলুন। কোনো নমুনা ডেটা নেই — আপনার খাতা পুরোপুরি আপনার।"
-          action={<Button icon="plus" onClick={() => app.openSheet({ type: "entry" })}>প্রথম হিসাব লিখুন</Button>}
+          body="নিচের ✦ বাটনে সহকারীকে বলুন — “আজ বাজারে ৫০০ টাকা খরচ” — অথবা + চেপে নিজে লিখুন। কোনো নমুনা ডেটা নেই, খাতা পুরোপুরি আপনার।"
+          action={<Button icon="sparkle" onClick={() => app.openAssistant()}>সহকারীকে বলুন</Button>}
         />
       ) : recent.length === 0 ? (
         <EmptyState icon="calendar" title="এ মাসে কোনো লেনদেন নেই" body="মাস বদলে দেখুন, অথবা নতুন হিসাব যোগ করুন।" />

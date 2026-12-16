@@ -16,13 +16,32 @@ import { addDays, currentMonthKey, formatDate, monthKeyOf, monthLabel, shiftMont
 import { formatMoney, normalizeDigits, scaleToPoisha } from "./money";
 import { classifyIntent, learnedIntent, type Intent } from "./intent-model";
 import { chatReply, knowledgeAnswer } from "./brain";
-import type { Category, Kind, Ledger, Settings, Todo, Tx, Wallet, WalletType } from "./types";
+import { attachExtras, parseAgent, pullExtras } from "./agent";
+import type { Category, Direction, Kind, Ledger, Priority, Settings, Todo, Tx, Wallet, WalletType } from "./types";
 
 export type DraftLine = [label: string, value: string];
 
-export type Draft =
+/** Everything the app can do by hand that is not a plain ledger edit (see agent.ts). */
+export type AgentAction =
+  | { k: "month"; monthKey: string; path: string }
+  | { k: "sheet"; sheet: "entry" | "transfer" | "wallet" | "category" | "todo"; kind?: Kind; direction?: Direction }
+  | { k: "restore-tx"; txId: string }
+  | { k: "delete-payment"; paymentId: string }
+  | { k: "delete-transfer"; transferId: string }
+  | { k: "todo-convert"; todoId: string; walletId: string | null; amount: number; paid: boolean; date: string }
+  | { k: "export"; what: "backup" | "csv-month" | "csv-all" }
+  | { k: "reminder"; txId: string }
+  | { k: "sync" }
+  | { k: "copy-key" }
+  | { k: "reset" }
+  | { k: "install" }
+  | { k: "clear-chat" };
+
+type DraftBase =
+  | { type: "action"; id: string; action: AgentAction; summary: string; lines: DraftLine[] }
   | { type: "add"; id: string; kind: Kind; title: string; amount: number; categoryId: string;
       walletId: string | null; date: string; paid: boolean; party?: string | null;
+      dueDate?: string | null; note?: string | null;
       summary: string; lines: DraftLine[] }
   | { type: "pay"; id: string; txId: string; walletId: string; amount: number; date: string;
       summary: string; lines: DraftLine[] }
@@ -34,7 +53,7 @@ export type Draft =
       summary: string; lines: DraftLine[] }
   | { type: "budget"; id: string; monthKey: string; categoryId: string | null; limit: number;
       summary: string; lines: DraftLine[] }
-  | { type: "todo-add"; id: string; title: string; categoryId: string; estimate: number | null;
+  | { type: "todo-add"; id: string; title: string; categoryId: string; estimate: number | null; priority?: Priority;
       summary: string; lines: DraftLine[] }
   | { type: "todo-toggle"; id: string; todoId: string; done: boolean; summary: string; lines: DraftLine[] }
   | { type: "todo-delete"; id: string; todoId: string; summary: string; lines: DraftLine[] }
@@ -46,6 +65,9 @@ export type Draft =
   | { type: "category-archive"; id: string; categoryId: string; archived: boolean; summary: string; lines: DraftLine[] }
   | { type: "settings"; id: string; patch: Partial<Settings>; summary: string; lines: DraftLine[] }
   | { type: "navigate"; id: string; path: string; summary: string; lines: DraftLine[] };
+
+/** `auto` drafts are harmless/reversible (navigation, sync, theme…) and run without a confirm tap. */
+export type Draft = DraftBase & { auto?: boolean };
 
 export interface Reply {
   text: string;
@@ -67,7 +89,7 @@ export interface AssistantContext {
 // Lexicon & token helpers
 // ---------------------------------------------------------------------------
 
-const tokenize = (s: string) => s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+export const tokenize = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
 const PAY_WORDS = new Set(["পরিশোধ", "শোধ", "শোধে", "পেমেন্ট", "paid", "pay", "repay", "পরিশোধিত", "মিটিয়ে", "মেটালাম", "porishodh", "shodh"]);
 const DELETE_WORDS = new Set(["মুছে", "মুছুন", "মুছো", "মুছ", "মুছতে", "delete", "remove", "বাদ", "সরিয়ে", "সরাও", "ফেলে", "muche", "mucho", "bad"]);
@@ -100,7 +122,7 @@ function nameTokens(name: string): string[] {
   return tokenize(name).filter((t) => t.length >= 2 && !STOP.has(t));
 }
 
-function scoreName(textTokens: string[], name: string): number {
+export function scoreName(textTokens: string[], name: string): number {
   let score = 0;
   for (const nt of nameTokens(name)) {
     const keys = [nt, ...(ALIASES[nt] ?? [])];
@@ -126,7 +148,7 @@ const BN_NUMBERS: Record<string, number> = {
 
 interface AmountResult { poisha: number | null; multiple: boolean; tokensUsed: Set<string> }
 
-function extractAmount(text: string): AmountResult {
+export function extractAmount(text: string): AmountResult {
   const norm = normalizeDigits(text);
   const re = /(৳\s*)?(\d[\d,]*(?:\.\d+)?)\s*(হাজার|লাখ|লক্ষ|hajar|k\b)?\s*(টাকা|tk\b|taka\b|৳|\/-)?/giu;
   const found: { value: number; marked: boolean; raw: string }[] = [];
@@ -177,7 +199,7 @@ function extractAmount(text: string): AmountResult {
   return { poisha: null, multiple: false, tokensUsed: used };
 }
 
-function extractDate(text: string, today: string): string {
+export function extractDate(text: string, today: string): string {
   const lower = text.toLowerCase();
   const tokens = tokenize(text);
   if (/গতকাল|yesterday|gotokal/.test(lower)) return addDays(today, -1);
@@ -190,7 +212,7 @@ function extractDate(text: string, today: string): string {
   return today;
 }
 
-function pickWallet(tokens: string[], wallets: Wallet[]): { wallet: Wallet | null; ambiguous: Wallet[] } {
+export function pickWallet(tokens: string[], wallets: Wallet[]): { wallet: Wallet | null; ambiguous: Wallet[] } {
   const scored = wallets
     .map((w) => {
       let s = scoreName(tokens, w.name);
@@ -207,7 +229,7 @@ function pickWallet(tokens: string[], wallets: Wallet[]): { wallet: Wallet | nul
 }
 
 /** All wallets mentioned, in order of appearance (for transfers). */
-function mentionedWallets(text: string, wallets: Wallet[]): Wallet[] {
+export function mentionedWallets(text: string, wallets: Wallet[]): Wallet[] {
   const lower = text.toLowerCase();
   const hits: { w: Wallet; at: number }[] = [];
   const alias: Record<string, string[]> = { bkash: ["বিকাশ", "bkash"], nagad: ["নগদ", "nagad", "nogod"], rocket: ["রকেট", "rocket"], bank: ["ব্যাংক", "bank"], cash: ["ক্যাশ", "cash", "নগদ টাকা", "নগদ", "পকেট", "nogod"] };
@@ -223,7 +245,7 @@ function mentionedWallets(text: string, wallets: Wallet[]): Wallet[] {
   return hits.sort((a, b) => a.at - b.at).map((h) => h.w);
 }
 
-function pickCategory(tokens: string[], cats: Category[], rawText = ""): { category: Category | null; ambiguous: Category[] } {
+export function pickCategory(tokens: string[], cats: Category[], rawText = ""): { category: Category | null; ambiguous: Category[] } {
   const explicit = cats.find((c) => rawText.includes(`(${c.name})`));
   if (explicit) return { category: explicit, ambiguous: [] };
   const scored = cats.map((c) => ({ c, s: scoreName(tokens, c.name) })).filter((x) => x.s > 0);
@@ -239,7 +261,7 @@ function matchTx(tokens: string[], tx: Tx): boolean {
   return names.some((n) => tokens.some((t) => hit(t, n)));
 }
 
-function findTx(tokens: string[], d: Derived, amount: number | null, ctx?: AssistantContext): Tx[] {
+export function findTx(tokens: string[], d: Derived, amount: number | null, ctx?: AssistantContext): Tx[] {
   let cands = d.active.filter((t) => matchTx(tokens, t) && (amount == null || t.amount === amount));
   if (!cands.length && ctx?.lastTxId) {
     const t = d.txById.get(ctx.lastTxId);
@@ -266,7 +288,7 @@ function titleFrom(text: string, skip: Set<string>, ownTokens: string[]): string
 // ---------------------------------------------------------------------------
 
 /** Varied, natural phrasing so replies don't feel canned. Deterministic per text. */
-function vary(text: string, options: string[]): string {
+export function vary(text: string, options: string[]): string {
   let h = 0;
   for (const ch of text) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
   return options[h % options.length];
@@ -313,6 +335,14 @@ export function parseAssistant(
 }
 
 function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ctx?: AssistantContext): Reply {
+  // Agent layer first: deterministic commands for everything beyond plain entries.
+  const agent = parseAgent(text, ledger, d, today, ctx);
+  if (agent) return agent;
+  const ex = pullExtras(text, today);
+  return attachExtras(parseCore(ex.text, ledger, d, today, ctx), ex);
+}
+
+function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?: AssistantContext): Reply {
   const tokens = tokenize(text);
   const lower = text.toLowerCase();
   const has = (set: Set<string>) => tokens.some((t) => set.has(t));
@@ -685,7 +715,7 @@ function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ct
       const page = pages.find(([re]) => re.test(lower)) ?? pages[7];
       return {
         ...base, text: `${page[2]} পেজে যাওয়ার খসড়া করেছি।`,
-        draft: { type: "navigate", id: uid(), path: page[1], summary: "পেজে যাওয়া", lines: [["পেজ", page[2]]] },
+        draft: { type: "navigate", auto: true, id: uid(), path: page[1], summary: "পেজে যাওয়া", lines: [["পেজ", page[2]]] },
       };
     }
 

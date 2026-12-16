@@ -7,7 +7,7 @@
  */
 const BUILD = new URL(self.location.href).searchParams.get("v") || "dev";
 const CACHE = `hishab-${BUILD}`;
-const ROUTES = ["/", "/transactions", "/dues", "/wallets", "/shopping", "/budget", "/reports", "/categories", "/assistant", "/settings"];
+const ROUTES = ["/", "/transactions", "/dues", "/wallets", "/shopping", "/budget", "/reports", "/categories", "/settings"];
 const EXTRA = ["/icon.svg", "/manifest.webmanifest"];
 const NET_TIMEOUT = 3000;
 

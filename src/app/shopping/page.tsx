@@ -67,13 +67,13 @@ function TodoRow({ todo: t }: { todo: Todo }) {
         <div className="mt-2.5 flex items-center justify-between gap-2 pl-14">
           {due ? <Pill tone={due.overdue ? "bad" : due.soon ? "warn" : "neutral"}><Icon name="calendar" size={13} /> {due.text}</Pill> : <span />}
           <div className="flex items-center gap-1">
-            <Button size="sm" variant="soft" onClick={() => app.openSheet({ type: "entry", todoId: t.id })}>খরচে লিখুন</Button>
+            {!converted && <Button size="sm" variant="soft" onClick={() => app.openSheet({ type: "entry", todoId: t.id })}>খরচে লিখুন</Button>}
             <IconButton icon="edit" label="সম্পাদনা" size={18} className="!h-10 !w-10" onClick={() => app.openSheet({ type: "todo", id: t.id })} />
             <IconButton icon="trash" label="সরান" size={18} className="!h-10 !w-10 !text-rose" onClick={() => app.deleteTodo(t.id)} />
           </div>
         </div>
       )}
-      {t.done && !converted && (
+      {t.done && !converted && !due && (
         <div className="mt-2 flex items-center justify-between pl-14">
           <Button size="sm" variant="soft" onClick={() => app.openSheet({ type: "entry", todoId: t.id })}>খরচে লিখুন</Button>
           <IconButton icon="trash" label="সরান" size={18} className="!h-10 !w-10 !text-rose" onClick={() => app.deleteTodo(t.id)} />

@@ -4,6 +4,12 @@ import type { SVGProps } from "react";
 const P: Record<string, string> = {
   menu: "M4 6h16M4 12h16M4 18h10",
   close: "M18 6 6 18M6 6l12 12",
+  send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
+  mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3",
+  stop: "M7 7h10v10H7z",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM14 14h6v6h-6zM4 14h6v6H4z",
+  "arrow-up": "M12 19V5M5 12l7-7 7 7",
+  "wand": "M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5",
   plus: "M12 5v14M5 12h14",
   check: "M20 6 9 17l-5-5",
   "chevron-left": "m15 18-6-6 6-6",

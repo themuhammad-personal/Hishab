@@ -90,6 +90,12 @@ interface AppValue {
   dismissToast: (id: number) => void;
   menuOpen: boolean;
   setMenuOpen: (b: boolean) => void;
+  /** The assistant is a global panel, reachable from every screen. */
+  assistantOpen: boolean;
+  assistantSeed: string;
+  openAssistant: (seed?: string) => void;
+  closeAssistant: () => void;
+  restoreTransaction: (id: string) => void;
 
   addTransaction: (i: NewTx) => Result;
   updateTransaction: (id: string, p: Partial<NewTx>) => Result;
@@ -135,6 +141,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [confirmState, setConfirm] = useState<ConfirmOptions | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantSeed, setAssistantSeed] = useState("");
 
   const dirty = useRef(false);
   const ledgerRef = useRef(ledger);
@@ -646,11 +654,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const openAssistant = useCallback((seed = "") => {
+    setAssistantSeed(seed);
+    setMenuOpen(false);
+    setAssistantOpen(true);
+  }, []);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+
   const value: AppValue = {
     ready, ledger, derived, settings, setSettings, month, setMonth, sync, syncNow, ledgerId, connectLedger,
     sheet, openSheet: setSheet, closeSheet: () => setSheet(null),
     confirmState, askConfirm: setConfirm, closeConfirm: () => setConfirm(null),
     toasts, toast, dismissToast, menuOpen, setMenuOpen,
+    assistantOpen, assistantSeed,
+    openAssistant, closeAssistant,
+    restoreTransaction,
     addTransaction, updateTransaction, deleteTransaction, addPayment, deletePayment,
     saveWallet, setWalletArchived, addTransfer, deleteTransfer, saveCategory, setCategoryArchived,
     saveTodo, toggleTodo, deleteTodo, setBudget, setCategoryBudget, replaceLedger, mergeLedger, resetAll,

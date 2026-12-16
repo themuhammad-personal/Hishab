@@ -65,7 +65,6 @@ export default function DuesPage() {
             icon={settled ? "check" : "receipt"}
             title={settled ? "এখনো কোনো বাকি শোধ হয়নি" : tab === "receivable" ? "কারো কাছে পাওনা নেই" : tab === "payable" ? "কোনো দেনা নেই — দারুণ!" : "কোনো খোলা বাকি নেই"}
             body={settled ? undefined : "দোকানে বাকিতে কিনলে বা কাউকে ধার দিলে নতুন বাকি যোগ করুন।"}
-            action={!settled && <Button icon="plus" onClick={() => app.openSheet({ type: "entry", direction: tab === "receivable" ? "receivable" : "payable" })}>নতুন বাকি</Button>}
           />
         ) : (
           list.map((i) => <DueCard key={i.tx.id} item={i} />)

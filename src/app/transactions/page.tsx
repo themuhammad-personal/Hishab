@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { MonthSwitcher, PageHeader } from "@/components/Common";
 import { Icon } from "@/components/Icon";
 import { TransactionRow } from "@/components/TransactionRow";
@@ -13,12 +14,32 @@ import { useApp } from "@/lib/store";
 
 type Filter = "all" | "expense" | "income" | "due";
 
+/** Reads ?q= &filter= &scope= (the assistant and shortcuts link here) and restarts the view when they change. */
 export default function TransactionsPage() {
+  return (
+    <Suspense fallback={null}>
+      <TransactionsRoute />
+    </Suspense>
+  );
+}
+
+function TransactionsRoute() {
+  const sp = useSearchParams();
+  const f = sp.get("filter");
+  const initial = {
+    q: (sp.get("q") ?? "").slice(0, 80),
+    filter: (f === "expense" || f === "income" || f === "due" ? f : "all") as Filter,
+    scope: (sp.get("scope") === "all" ? "all" : "month") as "month" | "all",
+  };
+  return <TransactionsView key={sp.toString()} initial={initial} />;
+}
+
+function TransactionsView({ initial }: { initial: { q: string; filter: Filter; scope: "month" | "all" } }) {
   const app = useApp();
   const { derived, ledger, month } = app;
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [scope, setScope] = useState<"month" | "all">("month");
+  const [q, setQ] = useState(initial.q);
+  const [filter, setFilter] = useState<Filter>(initial.filter);
+  const [scope, setScope] = useState<"month" | "all">(initial.scope);
   const [cat, setCat] = useState("");
   const [wallet, setWallet] = useState("");
   const [showFilters, setShowFilters] = useState(false);

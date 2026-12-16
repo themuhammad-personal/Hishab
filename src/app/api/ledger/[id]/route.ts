@@ -65,9 +65,27 @@ async function putLedger(req: NextRequest, { params }: Ctx) {
   return Response.json({ version: updated[0].version }, { headers: NO_STORE });
 }
 
+/**
+ * Light per-IP throttle (240 requests/minute). Sync keys are 122-bit random, so this is not about guessing —
+ * it keeps a runaway client or a scripted flood from hammering the database. In-memory: per server instance.
+ */
+const hits = new Map<string, { n: number; reset: number }>();
+function throttled(req: NextRequest): boolean {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const now = Date.now();
+  if (hits.size > 5000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
+  const h = hits.get(ip);
+  if (!h || h.reset < now) {
+    hits.set(ip, { n: 1, reset: now + 60_000 });
+    return false;
+  }
+  return ++h.n > 240;
+}
+
 /** Database problems are logged server-side only; clients get a generic message. */
 function guard(fn: (req: NextRequest, ctx: Ctx) => Promise<Response>) {
   return async (req: NextRequest, ctx: Ctx) => {
+    if (throttled(req)) return Response.json({ error: "too many requests" }, { status: 429, headers: { ...NO_STORE, "retry-after": "30" } });
     try {
       return await fn(req, ctx);
     } catch (err) {

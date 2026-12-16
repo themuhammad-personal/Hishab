@@ -55,7 +55,6 @@ export default function CategoriesPage() {
         })}
       </ul>
       {active.length === 0 && <EmptyState icon="tag" title="কোনো ক্যাটাগরি নেই" />}
-      <Button variant="outline" full icon="plus" className="mt-4" onClick={() => app.openSheet({ type: "category", kind })}>নতুন ক্যাটাগরি</Button>
 
       {archived.length > 0 && (
         <>

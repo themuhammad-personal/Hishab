@@ -22,7 +22,7 @@ export default function WalletsPage() {
 
   return (
     <div>
-      <PageHeader title="ওয়ালেট" subtitle="যেখানে আপনার টাকা আছে" actions={<IconButton icon="swap" label="স্থানান্তর" onClick={() => app.openSheet({ type: "transfer" })} />} />
+      <PageHeader title="ওয়ালেট" subtitle="যেখানে আপনার টাকা আছে" />
 
       <section className="hero ruled relative overflow-hidden rounded-[28px] bg-primary p-6 text-onprimary shadow-[0_22px_40px_-24px_var(--primary)]">
         <p className="text-[15px] font-medium opacity-85">মোট ব্যালেন্স</p>
@@ -52,7 +52,6 @@ export default function WalletsPage() {
             </Card>
           );
         })}
-        <Button variant="outline" full icon="plus" onClick={() => app.openSheet({ type: "wallet" })}>নতুন ওয়ালেট</Button>
       </div>
 
       <SectionTitle>সাম্প্রতিক স্থানান্তর</SectionTitle>

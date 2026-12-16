@@ -494,7 +494,7 @@ export function ConfirmDialog() {
 export function Toasts() {
   const { toasts, dismissToast } = useApp();
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[70] lg:bottom-8 flex flex-col items-center gap-2 px-4 lg:pl-[272px]" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[70] lg:bottom-8 flex flex-col items-center gap-2 px-4 lg:pl-[272px]" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={cx("anim-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-[16px] py-2.5 pl-4 pr-2 text-[14.5px] font-medium shadow-xl",
           t.tone === "error" ? "bg-rose text-paper" : "bg-ink text-paper")}>
