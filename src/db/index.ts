@@ -22,3 +22,27 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export const db = drizzle(pool);
+
+let tableReady: Promise<void> | null = null;
+
+/**
+ * Create the ledgers table on first use, so a fresh database (e.g. a new
+ * Neon project) works with only DATABASE_URL set — no manual migration.
+ */
+export function ensureLedgersTable(): Promise<void> {
+  tableReady ??= pool
+    .query(
+      `CREATE TABLE IF NOT EXISTS ledgers (
+         id text PRIMARY KEY,
+         data jsonb NOT NULL,
+         version integer NOT NULL DEFAULT 1,
+         updated_at timestamptz NOT NULL DEFAULT now()
+       )`,
+    )
+    .then(() => undefined)
+    .catch((err) => {
+      tableReady = null; // allow a later request to retry
+      throw err;
+    });
+  return tableReady;
+}

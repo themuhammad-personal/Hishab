@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { db, ensureLedgersTable } from "@/db";
 import { ledgers } from "@/db/schema";
 import { validateLedger } from "@/lib/backup";
 import { SYNC_KEY_RE } from "@/lib/defaults";
@@ -14,6 +14,7 @@ const MAX_BYTES = 8_000_000;
 type Ctx = { params: Promise<{ id: string }> };
 
 async function getLedger(_req: NextRequest, { params }: Ctx) {
+  await ensureLedgersTable();
   const { id } = await params;
   if (!ID.test(id)) return Response.json({ error: "invalid id" }, { status: 400, headers: NO_STORE });
   const [row] = await db.select().from(ledgers).where(eq(ledgers.id, id)).limit(1);
@@ -25,6 +26,7 @@ async function getLedger(_req: NextRequest, { params }: Ctx) {
 }
 
 async function putLedger(req: NextRequest, { params }: Ctx) {
+  await ensureLedgersTable();
   const { id } = await params;
   if (!ID.test(id)) return Response.json({ error: "invalid id" }, { status: 400, headers: NO_STORE });
   const declared = Number(req.headers.get("content-length") ?? 0);
