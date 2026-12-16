@@ -215,7 +215,7 @@ export default function AssistantPage() {
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="sticky bottom-3 mt-4 flex items-end gap-2 rounded-[22px] border border-line bg-surface p-2 shadow-card">
+      <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] mt-4 lg:bottom-3 flex items-end gap-2 rounded-[22px] border border-line bg-surface p-2 shadow-card">
         <textarea
           value={input} onChange={(e) => setInput(e.target.value)} rows={1} maxLength={300} aria-label="বার্তা লিখুন"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}

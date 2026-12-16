@@ -80,7 +80,7 @@ const STOP = new Set([
   "kinlam", "kinechi", "khoroch", "aj", "ajke", "gotokal", "theke", "koro", "dao", "amar", "ami", "ekta",
 ]);
 const ALIASES: Record<string, string[]> = {
-  বাজার: ["সবজি", "চাল", "ডাল", "তেল", "বাজারে", "মুদি", "আলু", "পেঁয়াজ", "bazar", "sobji", "chal", "dal", "tel"],
+  বাজার: ["সবজি", "চাল", "ডাল", "তেল", "বাজারে", "মুদি", "আলু", "পেঁয়াজ", "বাদাম", "চিনি", "লবণ", "আটা", "ময়দা", "bazar", "sobji", "chal", "dal", "tel", "badam"],
   মাছ: ["মাংস", "মুরগি", "গরু", "ইলিশ", "ডিম", "mach", "mangsho", "dim"],
   যাতায়াত: ["রিকশা", "বাস", "সিএনজি", "উবার", "ভাড়া", "পাঠাও", "ট্রেন", "পেট্রোল", "rickshaw", "bus", "vara", "jatayat"],
   বিল: ["বিদ্যুৎ", "গ্যাস", "পানি", "ওয়াসা", "bill", "biddut", "gas"],
@@ -222,7 +222,9 @@ function mentionedWallets(text: string, wallets: Wallet[]): Wallet[] {
   return hits.sort((a, b) => a.at - b.at).map((h) => h.w);
 }
 
-function pickCategory(tokens: string[], cats: Category[]): { category: Category | null; ambiguous: Category[] } {
+function pickCategory(tokens: string[], cats: Category[], rawText = ""): { category: Category | null; ambiguous: Category[] } {
+  const explicit = cats.find((c) => rawText.includes(`(${c.name})`));
+  if (explicit) return { category: explicit, ambiguous: [] };
   const scored = cats.map((c) => ({ c, s: scoreName(tokens, c.name) })).filter((x) => x.s > 0);
   if (!scored.length) return { category: cats.length === 1 ? cats[0] : null, ambiguous: [] };
   const best = Math.max(...scored.map((x) => x.s));
@@ -442,6 +444,10 @@ function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ct
       if (amount.poisha != null && amount.poisha !== tx.amount) {
         patch.amount = amount.poisha;
         lines.push(["পরিমাণ", `${formatMoney(tx.amount)} → ${formatMoney(amount.poisha)}`]);
+        const paidSoFar = d.paidByTx.get(tx.id) ?? 0;
+        if (amount.poisha > paidSoFar && paidSoFar > 0) {
+          lines.push(["সতর্কতা", `পরিশোধ হয়েছে ${formatMoney(paidSoFar)} — বাকি ${formatMoney(amount.poisha - paidSoFar)} বাকি হিসেবে থাকবে`]);
+        }
       }
       const catPick = pickCategory(tokens, cats.filter((c) => c.kind === tx.kind));
       if (catPick.category && catPick.category.id !== tx.categoryId && scoreName(tokens, catPick.category.name) > 0) {
@@ -657,7 +663,7 @@ function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ct
       const kind: Kind = intent === "add_income" ? "income" : "expense";
       const isDue = intent === "add_due" || has(DUE_WORDS);
       const pool = cats.filter((c) => c.kind === kind);
-      const catPick = pickCategory(tokens, pool);
+      const catPick = pickCategory(tokens, pool, text);
       if (!catPick.category) {
         return {
           ...base,

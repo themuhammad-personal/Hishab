@@ -103,3 +103,25 @@ describe("assistant actions beyond add/pay/delete", () => {
     expect(r.draft?.type).not.toBe("delete");
   });
 });
+
+describe("live-test bug fixes", () => {
+  it("explicit (category) choice breaks the disambiguation loop", () => {
+    const r = ask("মুদি দোকানে ৮০০ টাকা বাকি (দোকান বাকি)");
+    expect(r.draft?.type).toBe("add");
+    if (r.draft?.type === "add") expect(r.draft.paid).toBe(false);
+  });
+  it("বাদাম goes straight to an expense draft", () => {
+    const r = ask("বাদাম ৫০ টাকা কিনলাম");
+    expect(r.draft?.type).toBe("add");
+  });
+  it("edit draft warns when raising the amount creates a due", () => {
+    const l = ledger();
+    const t = tx(l, { amount: 50000, title: "বাজার" });
+    pay(l, t.id, 50000, cash(l).id);
+    const r = ask("বাজারের হিসাবটা ৫৫০ টাকা করো", l);
+    expect(r.draft?.type).toBe("edit");
+    if (r.draft?.type === "edit") {
+      expect(r.draft.lines.some(([k]) => k === "সতর্কতা")).toBe(true);
+    }
+  });
+});
