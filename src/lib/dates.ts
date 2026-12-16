@@ -118,3 +118,28 @@ export function greeting(): string {
   if (h < 20) return "শুভ সন্ধ্যা";
   return "শুভ রাত্রি";
 }
+
+const BN_MONTHS = ["বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন", "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র"];
+
+/**
+ * Bangla calendar (বঙ্গাব্দ) as revised in Bangladesh in 2019: the year starts on 14 April;
+ * the first six months have 31 days, the next four 30, ফাল্গুন 29 (30 in a Gregorian leap
+ * year) and চৈত্র 30. So 16 December is always ১ পৌষ and 14 February ১ ফাল্গুন.
+ */
+export function banglaDate(s: string): { day: number; month: string; year: number; text: string } {
+  const [y, m, d] = ymd(s);
+  const startYear = m > 3 || (m === 3 && d >= 14) ? y : y - 1;
+  let rest = Math.round((Date.UTC(y, m, d) - Date.UTC(startYear, 3, 14)) / 86400000);
+  const leap = (n: number) => (n % 4 === 0 && n % 100 !== 0) || n % 400 === 0;
+  const lengths = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, leap(startYear + 1) ? 30 : 29, 30];
+  let i = 0;
+  while (i < 11 && rest >= lengths[i]) rest -= lengths[i++];
+  const year = startYear - 593;
+  return { day: rest + 1, month: BN_MONTHS[i], year, text: localizeDigits(`${rest + 1} ${BN_MONTHS[i]} ${year}`) };
+}
+
+/** Time of day used for the painted scene and the greeting. */
+export function isNight(now = new Date()): boolean {
+  const h = now.getHours();
+  return h >= 19 || h < 5;
+}

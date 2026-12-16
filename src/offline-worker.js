@@ -1,0 +1,69 @@
+/*
+ * হিসাব offline worker. The build prepends `VERSION` (content hash) and `FILES`
+ * (every file in dist/), so the whole app — code, the on-device assistant model,
+ * fonts and paintings — is stored on the device at install time.
+ *
+ *  - Everything in FILES is served cache-first; page navigations get index.html.
+ *  - Nothing outside this origin is ever fetched or cached. There is no API.
+ *  - A new build has a new VERSION: its cache replaces the old one on activation.
+ */
+const prefix = 'hishab-pages:' + self.registration.scope + ':'
+const CACHE = prefix + VERSION
+const local = (file) => new URL(file, self.registration.scope).href
+const directory = new Set(FILES.map(local))
+
+async function fillCache(repair = false) {
+  const cache = await caches.open(CACHE)
+  const present = new Set(repair ? (await cache.keys()).map((request) => request.url) : [])
+  const list = FILES.filter((file) => !present.has(local(file)))
+  async function save() {
+    while (list.length) {
+      const file = list.shift()
+      // Hashed build assets are immutable: reuse what the first page load already downloaded.
+      const policy = file.startsWith('assets/') ? 'force-cache' : 'reload'
+      const request = new Request(local(file), { cache: policy, mode: 'same-origin', credentials: 'same-origin' })
+      const response = await fetch(request)
+      if (!response.ok) throw new Error('Offline resource unavailable: ' + file)
+      await cache.put(request, response)
+    }
+  }
+  await Promise.all([save(), save(), save(), save()])
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(fillCache().then(() => self.skipWaiting()))
+})
+
+// The page may ask the worker to re-download anything the browser evicted.
+self.addEventListener('message', (event) => {
+  const reply = event.ports[0]
+  if (event.data !== 'hishab:repair' || !reply) return
+  event.waitUntil(fillCache(true).then(() => reply.postMessage(true), () => reply.postMessage(false)))
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys()
+    // Older builds of this app, including the caches of the former server-rendered version (`hishab-<buildId>`).
+    await Promise.all(names.filter((name) => name.startsWith('hishab-') && name !== CACHE && (!name.startsWith('hishab-pages:') || name.startsWith(prefix))).map((name) => caches.delete(name)))
+    await self.clients.claim()
+  })())
+})
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  url.search = ''
+  url.hash = ''
+  const target = request.mode === 'navigate' ? local('index.html') : url.href
+  if (!directory.has(target)) return
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE)
+    const cached = await cache.match(target, { ignoreVary: true })
+    if (cached) return cached
+    const response = await fetch(target)
+    if (response.ok) await cache.put(target, response.clone())
+    return response
+  })())
+})

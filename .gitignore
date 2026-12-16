@@ -1,31 +1,19 @@
 # dependencies
-/node_modules
-/.pnp
-.pnp.*
+node_modules
 
-# Next.js
-/.next/
-/out/
+# build output
+dist
+dist-ssr
+*.tsbuildinfo
 
-# production / misc
-/build
-/coverage
+# logs & local files
+*.log
+*.local
 .DS_Store
-*.pem
-
-# debug logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# local env files (keep only the example)
-.env*
-!.env.example
-
-# Vercel
 .vercel
 
-# TypeScript
-*.tsbuildinfo
-next-env.d.ts
+# source art before optimisation (shipped art lives in public/)
+raw
+
+# preview tooling
+.vite-source-tags.js

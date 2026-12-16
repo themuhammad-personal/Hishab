@@ -59,9 +59,9 @@ export interface Payment {
   note?: string | null;
   createdAt: number;
   /**
-   * Payments are soft-deleted (tombstoned) so that a cancellation survives a
-   * multi-device merge. Both fields are optional: ledgers written before v1.1
-   * have neither, and `createdAt` is used as the effective `updatedAt`.
+   * Payments are soft-deleted (tombstoned) so that a cancellation survives merging
+   * a backup file into the ledger. Both fields are optional: ledgers written before
+   * v1.1 have neither, and `createdAt` is used as the effective `updatedAt`.
    */
   updatedAt?: number;
   deletedAt?: number | null;
@@ -126,5 +126,3 @@ export interface Settings {
   theme: ThemeMode;
   digits: DigitMode;
 }
-
-export type SyncState = "local" | "syncing" | "synced" | "failed" | "offline";

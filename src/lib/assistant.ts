@@ -1,5 +1,5 @@
 /**
- * Hishab assistant — three layers, fully on-device:
+ * Hishab assistant (মুনশি) — three layers, fully on-device:
  *  1. A tiny trained intent classifier (intent-model.ts) understands WHAT
  *     the user wants, in Bengali / Banglish / English.
  *  2. Deterministic slot extraction reads amounts, dates, wallets,
@@ -12,11 +12,11 @@ import {
   categorySpend, dueItems, monthSummary, openDueTotals, remainingOf, totalBalance,
   type Derived,
 } from "./accounting";
-import { addDays, currentMonthKey, formatDate, monthKeyOf, monthLabel, shiftMonth, todayISO } from "./dates";
-import { formatMoney, normalizeDigits, scaleToPoisha } from "./money";
+import { addDays, currentMonthKey, formatDate, isValidDate, monthKeyOf, monthLabel, shiftMonth, todayISO } from "./dates";
+import { formatMoney, formatQuantity, normalizeDigits, parseQuantity, scaleToPoisha } from "./money";
 import { classifyIntent, learnedIntent, type Intent } from "./intent-model";
 import { chatReply, knowledgeAnswer } from "./brain";
-import { attachExtras, parseAgent, pullExtras } from "./agent";
+import { attachExtras, monthFromText, parseAgent, pullExtras } from "./agent";
 import type { Category, Direction, Kind, Ledger, Priority, Settings, Todo, Tx, Wallet, WalletType } from "./types";
 
 export type DraftLine = [label: string, value: string];
@@ -24,15 +24,15 @@ export type DraftLine = [label: string, value: string];
 /** Everything the app can do by hand that is not a plain ledger edit (see agent.ts). */
 export type AgentAction =
   | { k: "month"; monthKey: string; path: string }
-  | { k: "sheet"; sheet: "entry" | "transfer" | "wallet" | "category" | "todo"; kind?: Kind; direction?: Direction }
+  | { k: "sheet"; sheet: "entry" | "transfer" | "wallet" | "category" | "todo" | "history" | "pay" | "insight" | "budget";
+      kind?: Kind; direction?: Direction; /** the record to open (edit forms, history, pay, insight) */ id?: string; monthKey?: string }
+  | { k: "copy-budget"; from: string; to: string }
   | { k: "restore-tx"; txId: string }
   | { k: "delete-payment"; paymentId: string }
   | { k: "delete-transfer"; transferId: string }
   | { k: "todo-convert"; todoId: string; walletId: string | null; amount: number; paid: boolean; date: string }
   | { k: "export"; what: "backup" | "csv-month" | "csv-all" }
   | { k: "reminder"; txId: string }
-  | { k: "sync" }
-  | { k: "copy-key" }
   | { k: "reset" }
   | { k: "install" }
   | { k: "clear-chat" };
@@ -42,18 +42,23 @@ type DraftBase =
   | { type: "add"; id: string; kind: Kind; title: string; amount: number; categoryId: string;
       walletId: string | null; date: string; paid: boolean; party?: string | null;
       dueDate?: string | null; note?: string | null;
+      /** Part-payment at entry time ("১০০০ টাকার বাজার, ৬০০ দিলাম"); the rest stays due. */
+      paidAmount?: number;
+      qtyMilli?: number | null; unit?: string | null;
       summary: string; lines: DraftLine[] }
   | { type: "pay"; id: string; txId: string; walletId: string; amount: number; date: string;
       summary: string; lines: DraftLine[] }
   | { type: "delete"; id: string; txId: string; summary: string; lines: DraftLine[] }
   | { type: "edit"; id: string; txId: string;
-      patch: { title?: string; amount?: number; date?: string; categoryId?: string; walletId?: string | null; party?: string | null };
+      patch: { title?: string; amount?: number; date?: string; categoryId?: string; walletId?: string | null; party?: string | null;
+        note?: string | null; dueDate?: string | null };
       summary: string; lines: DraftLine[] }
   | { type: "transfer"; id: string; fromWalletId: string; toWalletId: string; amount: number; date: string;
       summary: string; lines: DraftLine[] }
   | { type: "budget"; id: string; monthKey: string; categoryId: string | null; limit: number;
       summary: string; lines: DraftLine[] }
   | { type: "todo-add"; id: string; title: string; categoryId: string; estimate: number | null; priority?: Priority;
+      qtyMilli?: number | null; unit?: string | null;
       summary: string; lines: DraftLine[] }
   | { type: "todo-toggle"; id: string; todoId: string; done: boolean; summary: string; lines: DraftLine[] }
   | { type: "todo-delete"; id: string; todoId: string; summary: string; lines: DraftLine[] }
@@ -66,7 +71,7 @@ type DraftBase =
   | { type: "settings"; id: string; patch: Partial<Settings>; summary: string; lines: DraftLine[] }
   | { type: "navigate"; id: string; path: string; summary: string; lines: DraftLine[] };
 
-/** `auto` drafts are harmless/reversible (navigation, sync, theme…) and run without a confirm tap. */
+/** `auto` drafts are harmless/reversible (navigation, exports, theme…) and run without a confirm tap. */
 export type Draft = DraftBase & { auto?: boolean };
 
 export interface Reply {
@@ -78,11 +83,20 @@ export interface Reply {
   /** What the classifier understood — shown for transparency/debugging. */
   intent?: Intent;
   confidence?: number;
+  /** The reply is a question to the user; the next short message fills this slot. */
+  ask?: "amount" | "wallet" | "category";
+  /** The reply answered a question about the books (so “আর গত মাসে?” can follow it up). */
+  answer?: boolean;
 }
 
 export interface AssistantContext {
   /** Last transaction the assistant drafted/applied, for "ওটার পরিমাণ বদলাও". */
   lastTxId?: string | null;
+  /** Where the user is in the app (route path) and which month they are looking at. */
+  page?: string;
+  month?: string;
+  /** When a full backup file was last saved from this device (0 = never). */
+  lastBackupAt?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -118,7 +132,7 @@ const ALIASES: Record<string, string[]> = {
 
 const hit = (tok: string, key: string) => tok === key || (key.length >= 3 && tok.startsWith(key));
 
-function nameTokens(name: string): string[] {
+export function nameTokens(name: string): string[] {
   return tokenize(name).filter((t) => t.length >= 2 && !STOP.has(t));
 }
 
@@ -148,18 +162,45 @@ const BN_NUMBERS: Record<string, number> = {
 
 interface AmountResult { poisha: number | null; multiple: boolean; tokensUsed: Set<string> }
 
-export function extractAmount(text: string): AmountResult {
+const MONTH_WORDS = "জানুয়ারি|জানুয়ারী|ফেব্রুয়ারি|ফেব্রুয়ারী|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|আগষ্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর";
+const MONTH_INDEX: Record<string, number> = {
+  জানুয়ারি: 1, জানুয়ারী: 1, ফেব্রুয়ারি: 2, ফেব্রুয়ারী: 2, মার্চ: 3, এপ্রিল: 4, মে: 5, জুন: 6,
+  জুলাই: 7, আগস্ট: 8, আগষ্ট: 8, সেপ্টেম্বর: 9, অক্টোবর: 10, নভেম্বর: 11, ডিসেম্বর: 12,
+};
+const UNIT_WORDS: Record<string, string> = {
+  কেজি: "কেজি", কিলো: "কেজি", kg: "কেজি", kilo: "কেজি", গ্রাম: "গ্রাম", gm: "গ্রাম", gram: "গ্রাম",
+  লিটার: "লিটার", litre: "লিটার", liter: "লিটার", পিস: "পিস", pcs: "পিস", pc: "পিস", হালি: "হালি",
+  ডজন: "ডজন", dozen: "ডজন", প্যাকেট: "প্যাকেট", packet: "প্যাকেট", বোতল: "বোতল",
+};
+const UNIT_RX = Object.keys(UNIT_WORDS).join("|");
+/** A number followed by one of these is a date, a quantity or a count — never money. */
+const NOT_MONEY_AFTER = new RegExp(
+  `^(?:(?:ই|শে|রা|ঠা|লা)?\\s*(?:তারিখ|(?:${MONTH_WORDS})(?:ের|ে|র|তে)?(?![\\p{L}\\p{M}]))|(?:${UNIT_RX})(?![a-z])|(?:টি|টা|খানা)(?![\\p{L}\\p{M}])|দিন(?![\\p{L}\\p{M}]))`, "iu");
+const MONTH_BEFORE = new RegExp(`(?:^|[^\\p{L}\\p{M}])(?:${MONTH_WORDS})(?:ের|র)?\\s*$`, "u");
+
+interface Found { value: number; marked: boolean; raw: string; start: number; end: number }
+
+/** Every money amount written in digits, in order. Dates (“১৫ তারিখ”), quantities (“২ কেজি”) and counts (“৫টি”) are skipped. */
+export function scanAmounts(text: string): Found[] {
   const norm = normalizeDigits(text);
   const re = /(৳\s*)?(\d[\d,]*(?:\.\d+)?)\s*(হাজার|লাখ|লক্ষ|hajar|k\b)?\s*(টাকা|tk\b|taka\b|৳|\/-)?/giu;
-  const found: { value: number; marked: boolean; raw: string }[] = [];
+  const found: Found[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(norm))) {
     const [whole, frac = ""] = m[2].replace(/,/g, "").split(".");
     const mult = m[3] ? (/হাজার|hajar|k/i.test(m[3]) ? 1000 : 100000) : 1;
     const poisha = scaleToPoisha(whole, frac, mult);
     if (poisha == null || poisha <= 0) continue;
-    found.push({ value: poisha, marked: Boolean(m[1] || m[4]), raw: m[0] });
+    const marked = Boolean(m[1] || m[4]);
+    if (!marked && !m[3] && (NOT_MONEY_AFTER.test(norm.slice(re.lastIndex)) || MONTH_BEFORE.test(norm.slice(0, m.index)))) continue;
+    found.push({ value: poisha, marked, raw: m[0], start: m.index, end: re.lastIndex });
   }
+  return found;
+}
+
+export function extractAmount(text: string): AmountResult {
+  const norm = normalizeDigits(text);
+  const found = scanAmounts(norm);
   const used = new Set<string>();
   found.forEach((f) => tokenize(f.raw).forEach((t) => used.add(t)));
   const marked = found.filter((f) => f.marked);
@@ -199,17 +240,68 @@ export function extractAmount(text: string): AmountResult {
   return { poisha: null, multiple: false, tokensUsed: used };
 }
 
+const ymdText = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+/**
+ * The date an entry happened on. Understands আজ/গতকাল/পরশু/“৩ দিন আগে”, a day of the month
+ * (“৫ তারিখে” — the most recent such day) and a named date (“৫ মার্চ”, “মার্চের ৫ তারিখ” — the
+ * most recent one, never a guess into the future). Anything else is today.
+ */
 export function extractDate(text: string, today: string): string {
-  const lower = text.toLowerCase();
-  const tokens = tokenize(text);
+  const lower = normalizeDigits(text).toLowerCase();
   if (/গতকাল|yesterday|gotokal/.test(lower)) return addDays(today, -1);
   if (/আগামীকাল|tomorrow|agamikal/.test(lower)) return addDays(today, 1);
   if (/পরশু|porshu/.test(lower)) return addDays(today, -2);
   const daysAgo = lower.match(/(\d+)\s*(দিন আগে|din age)/);
   if (daysAgo) return addDays(today, -parseInt(daysAgo[1], 10));
   if (/গত সপ্তাহ|goto soptah/.test(lower)) return addDays(today, -7);
-  void tokens;
+  const year = Number(today.slice(0, 4));
+  const dm = lower.match(new RegExp(`(?:^|[^\\d.,])(\\d{1,2})\\s*(?:ই|শে|রা|ঠা|লা)?\\s*(${MONTH_WORDS})(?:ের|ে|র|তে)?(?![\\p{L}\\p{M}])`, "u"));
+  const md = dm ? null : lower.match(new RegExp(`(?:^|[^\\p{L}\\p{M}])(${MONTH_WORDS})(?:ের|র)?\\s*(\\d{1,2})\\s*(?:ই|শে|রা|ঠা|লা)?\\s*তারিখ`, "u"));
+  const named = dm ? { day: Number(dm[1]), month: MONTH_INDEX[dm[2]] } : md ? { day: Number(md[2]), month: MONTH_INDEX[md[1]] } : null;
+  if (named) {
+    let cand = ymdText(year, named.month, named.day);
+    if (isValidDate(cand) && cand > addDays(today, 1)) cand = ymdText(year - 1, named.month, named.day);
+    if (isValidDate(cand)) return cand;
+  }
+  const dayOnly = lower.match(/(?:^|[^\d.,])(\d{1,2})\s*(?:ই|শে|রা|ঠা|লা)?\s*তারিখ/);
+  if (dayOnly) {
+    const day = Number(dayOnly[1]);
+    let cand = ymdText(year, Number(today.slice(5, 7)), day);
+    if (!isValidDate(cand) || cand > today) {
+      const prev = shiftMonth(today.slice(0, 7), -1);
+      cand = ymdText(Number(prev.slice(0, 4)), Number(prev.slice(5, 7)), day);
+    }
+    if (isValidDate(cand)) return cand;
+  }
   return today;
+}
+
+/** “২ কেজি”, “১.৫ লিটার”, “১ ডজন” → exact thousandths + the app's unit name. */
+export function extractQty(text: string): { qtyMilli: number; unit: string; raw: string } | null {
+  const m = normalizeDigits(text).match(new RegExp(`(\\d+(?:\\.\\d{1,3})?)\\s*(${UNIT_RX})(?![a-z])`, "i"));
+  if (!m) return null;
+  const qtyMilli = parseQuantity(m[1]);
+  return qtyMilli ? { qtyMilli, unit: UNIT_WORDS[m[2].toLowerCase()] ?? m[2], raw: m[0] } : null;
+}
+
+const PAID_VERB = /^\s*(?:নগদ\s*|এখন\s*|আপাতত\s*)?(দিয়ে\s*দিলাম|দিয়ে\s*দিয়েছি|দিলাম|দিয়েছি|দিছি|পেলাম|পেয়েছি|পাইছি|dilam|diyechi|pelam|peyechi)/i;
+
+/**
+ * “১০০০ টাকার বাজার, ৬০০ দিলাম” — an entry with a part-payment. Returns the entry text without
+ * the paid clause, or null when the sentence is anything else (two unrelated numbers still ask).
+ */
+export function splitPartial(text: string): { rest: string; total: number; paid: number } | null {
+  const norm = normalizeDigits(text);
+  const list = scanAmounts(norm);
+  if (list.length !== 2) return null;
+  const [a, b] = list;
+  const after = norm.slice(b.end);
+  const verb = PAID_VERB.exec(after);
+  if (!verb || b.value >= a.value) return null;
+  const before = norm.slice(0, b.start).replace(/[\s,;।]*(?:আর|এবং|তার\s*মধ্যে|এর\s*মধ্যে|যার\s*মধ্যে)?\s*$/u, "");
+  const rest = `${before} ${after.slice(verb[0].length)}`.replace(/\s{2,}/g, " ").trim();
+  return rest ? { rest, total: a.value, paid: b.value } : null;
 }
 
 export function pickWallet(tokens: string[], wallets: Wallet[]): { wallet: Wallet | null; ambiguous: Wallet[] } {
@@ -256,7 +348,7 @@ export function pickCategory(tokens: string[], cats: Category[], rawText = ""): 
   return { category: null, ambiguous: top };
 }
 
-function matchTx(tokens: string[], tx: Tx): boolean {
+export function matchTx(tokens: string[], tx: Tx): boolean {
   const names = [...nameTokens(tx.title), ...nameTokens(tx.party ?? "")];
   return names.some((n) => tokens.some((t) => hit(t, n)));
 }
@@ -318,6 +410,34 @@ export function parseAssistant(
   const text = normalizeDigits(input).trim();
   if (!text) return { text: "কী হিসাব করতে চান লিখুন। যেমন: “আজ বাজারে ৫০০ টাকা খরচ”।" };
 
+  // “১০০০ টাকার বাজার, ৬০০ দিলাম”: one entry with a part-payment — not two commands.
+  const partial = splitPartial(text);
+  if (partial) {
+    const r = parseSingle(partial.rest, ledger, d, today, ctx);
+    const dr = r.draft;
+    if (dr?.type === "add" && dr.amount === partial.total) {
+      const wallets = ledger.wallets.filter((w) => !w.archived);
+      const picked = pickWallet(tokenize(text), wallets);
+      const wallet = wallets.find((w) => w.id === dr.walletId) ?? picked.wallet ?? wallets.find((w) => w.type === "cash") ?? wallets[0];
+      if (wallet) {
+        const income = dr.kind === "income";
+        const due = pullExtras(`${partial.rest} বাকি`, today).dueDate;
+        dr.paid = false;
+        dr.paidAmount = partial.paid;
+        dr.walletId = wallet.id;
+        dr.dueDate = dr.dueDate ?? due;
+        dr.summary = income ? "নতুন আয় (আংশিক পাওয়া)" : "নতুন খরচ (আংশিক পরিশোধ)";
+        dr.lines = [
+          ...dr.lines.filter(([k]) => k !== "ওয়ালেট" && k !== "অবস্থা" && k !== "শেষ তারিখ"),
+          [income ? "এখন পেলাম" : "এখন দিলাম", `${formatMoney(partial.paid)} · ${wallet.name}`],
+          ["বাকি থাকবে", formatMoney(partial.total - partial.paid)],
+          ...(dr.dueDate ? [["শেষ তারিখ", formatDate(dr.dueDate)] as DraftLine] : []),
+        ];
+        return r;
+      }
+    }
+  }
+
   // Several commands in one message: split on আর/এবং/কমা when each part
   // carries its own amount or verb. Keep it conservative.
   const parts = text.split(/\s+(?:আর|এবং|ar|ebong)\s+|[,;]\s*/i).filter((p) => p.trim().length > 2);
@@ -368,6 +488,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
 
   const askAmount = (): Reply => ({
     ...base,
+    ask: amount.multiple ? undefined : "amount",
     text: amount.multiple
       ? "একাধিক সংখ্যা পেয়েছি, কোনটি টাকার পরিমাণ বুঝতে পারিনি। টাকার পাশে “টাকা” বা “৳” লিখুন।"
       : "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০",
@@ -377,7 +498,19 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
   const MUTATING: Intent[] = ["add_expense", "add_income", "add_due", "pay_due", "edit_tx", "delete_tx", "transfer", "set_budget", "wallet_manage", "category_manage"];
   const amountIntents: Intent[] = ["add_expense", "add_income", "add_due"];
   if (amount.poisha == null && !amount.multiple && (amountIntents.includes(intent) || amountIntents.includes(guess.second.intent))) {
-    return { ...base, text: "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০" };
+    return { ...base, ask: "amount", text: "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০" };
+  }
+  // Honest about a small model: when it is not sure what was said, it says so instead of
+  // answering with a confident-sounding line. Curated knowledge still answers if it matches.
+  const CHATTY = /^(chat_|finance_|app_chat|help_other)/;
+  if (guess.confidence < 0.32 && CHATTY.test(intent) && !learned) {
+    const k = knowledgeAnswer(text);
+    if (k) return { ...base, text: k.answer, suggest: k.suggest };
+    return {
+      ...base,
+      text: "কথাটা ঠিক ধরতে পারিনি। আমি ছোট একটা অফলাইন মডেল — হিসাবের কথা (খরচ, আয়, বাকি, বাজেট, ওয়ালেট) সবচেয়ে ভালো বুঝি। একটু অন্যভাবে লিখবেন?",
+      suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "তুমি কী কী করতে পারো"],
+    };
   }
   if (guess.confidence < 0.3 && MUTATING.includes(intent) && !has(DELETE_WORDS) && !has(PAY_WORDS)) {
     return {
@@ -424,24 +557,24 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const mentioned = mentionedWallets(text, wallets);
       if (mentioned.length === 1) {
         const w = mentioned[0];
-        return { ...base, text: `${w.name}-এ আছে ${formatMoney(d.balances.get(w.id) ?? 0)}।` };
+        return { ...base, answer: true, text: `${w.name}-এ আছে ${formatMoney(d.balances.get(w.id) ?? 0)}।` };
       }
       const lines = wallets.map((w) => `${w.name}: ${formatMoney(d.balances.get(w.id) ?? 0)}`).join(" · ");
-      return { ...base, text: `মোট ব্যালান্স ${formatMoney(totalBalance(ledger, d))}। ${lines}` };
+      return { ...base, answer: true, text: `মোট ব্যালান্স ${formatMoney(totalBalance(ledger, d))}। ${lines}` };
     }
 
     case "query_expense": {
-      const month = /গত মাস|goto mash/.test(lower) ? shiftMonth(currentMonthKey(), -1) : currentMonthKey();
+      const month = monthFromText(lower, today) ?? (/goto mash/.test(lower) ? shiftMonth(currentMonthKey(), -1) : currentMonthKey());
       const s = monthSummary(d, month);
       const catPick = pickCategory(tokens, cats.filter((c) => c.kind === "expense"));
       if (catPick.category && scoreName(tokens, catPick.category.name) > 0) {
         const spend = categorySpend(d, month).find((x) => x.categoryId === catPick.category!.id);
-        return { ...base, text: `${monthLabel(month)}-এ ${catPick.category.name}-এ খরচ হয়েছে ${formatMoney(spend?.amount ?? 0)}।` };
+        return { ...base, answer: true, text: `${monthLabel(month)}-এ ${catPick.category.name}-এ খরচ হয়েছে ${formatMoney(spend?.amount ?? 0)}।` };
       }
       if (/বড়|boro|biggest/.test(lower)) {
         const top = d.active.filter((t) => t.kind === "expense" && monthKeyOf(t.date) === month)
           .sort((a, b) => b.amount - a.amount)[0];
-        return { ...base, text: top ? `সবচেয়ে বড় খরচ: ${top.title} — ${formatMoney(top.amount)} (${formatDate(top.date)})।` : "এই মাসে এখনো কোনো খরচ নেই।" };
+        return { ...base, answer: true, text: top ? `সবচেয়ে বড় খরচ: ${top.title} — ${formatMoney(top.amount)} (${formatDate(top.date)})।` : "এই মাসে এখনো কোনো খরচ নেই।" };
       }
       const prev = monthSummary(d, shiftMonth(month, -1));
       const top = categorySpend(d, month)[0];
@@ -451,7 +584,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         ? ` আগের মাসের তুলনায় ${formatMoney(Math.abs(diff))} ${diff > 0 ? "বেশি" : diff < 0 ? "কম" : "সমান"}।`
         : "";
       return {
-        ...base,
+        ...base, answer: true,
         text: `${monthLabel(month)}-এ মোট খরচ ${formatMoney(s.expenseTotal)}, আয় ${formatMoney(s.incomeTotal)}।${cmp}${topName ? ` সবচেয়ে বেশি গেছে ${topName}-এ (${formatMoney(top.amount)})।` : ""}`,
         suggest: ["সবচেয়ে বড় খরচ কোনটা", "বিকাশে কত টাকা আছে", "কার কাছে কত বাকি আছে"],
       };
@@ -463,7 +596,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const totals = openDueTotals(items);
       const top = items.slice(0, 5).map((i) => `${i.tx.party || i.tx.title}: ${formatMoney(i.remaining)}`).join(" · ");
       return {
-        ...base,
+        ...base, answer: true,
         text: `মোট পাবেন ${formatMoney(totals.receivable)}, দিতে হবে ${formatMoney(totals.payable)}। ${top}`,
       };
     }
@@ -527,7 +660,11 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         lines.push(["তারিখ", `${formatDate(tx.date)} → ${formatDate(date)}`]);
       }
       if (!Object.keys(patch).length) {
-        return { ...base, text: `“${tx.title}” হিসাবটা পেয়েছি। কী বদলাব — পরিমাণ, তারিখ, ক্যাটাগরি নাকি ওয়ালেট? যেমন: “${tx.title} হিসাবটা ৫৫০ টাকা করো”।` };
+        return {
+          ...base,
+          text: `“${tx.title}” হিসাবটা পেয়েছি। কী বদলাব — পরিমাণ, তারিখ, নাম, ক্যাটাগরি নাকি ওয়ালেট? যেমন: “${tx.title} হিসাবটা ৫৫০ টাকা করো”। চাইলে পুরো ফর্মটাও খুলে দিতে পারি।`,
+          suggest: [`${tx.title} হিসাবের ফর্ম খোলো`],
+        };
       }
       return {
         ...base, text: vary(text, DRAFT_OK),
@@ -557,6 +694,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       if (!wallet) {
         return {
           ...base,
+          ask: "wallet",
           text: picked.ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${picked.ambiguous.map((w) => w.name).join(", ")}। একটি বেছে নিন।` : "কোন ওয়ালেট থেকে পরিশোধ করব?",
           suggest: (picked.ambiguous.length ? picked.ambiguous : wallets).map((w) => `${text} ${w.name} থেকে`),
         };
@@ -605,12 +743,14 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
     case "add_shopping": {
       const catPick = pickCategory(tokens, cats.filter((c) => c.kind === "expense"));
       const category = catPick.category ?? cats.find((c) => c.kind === "expense")!;
-      const title = titleFrom(text, amount.tokensUsed, [...nameTokens(category.name), "তালিকা", "লিস্ট", "ফর্দ", "list", "কেনার", "কিনতে", "হবে", "লিখে", "রাখো", "যোগ"]) || category.name;
+      const qty = extractQty(text);
+      const title = titleFrom(text, new Set([...amount.tokensUsed, ...(qty ? tokenize(qty.raw) : [])]), [...nameTokens(category.name), "তালিকা", "তালিকায়", "লিস্ট", "লিস্টে", "ফর্দ", "list", "কেনার", "কিনতে", "হবে", "লিখে", "রাখো", "যোগ"]) || category.name;
       return {
         ...base, text: "কেনার তালিকায় যোগের খসড়া করেছি।",
         draft: { type: "todo-add", id: uid(), title, categoryId: category.id, estimate: amount.poisha,
+          qtyMilli: qty?.qtyMilli ?? null, unit: qty?.unit ?? null,
           summary: "কেনার তালিকা",
-          lines: [["জিনিস", title], ["ক্যাটাগরি", category.name],
+          lines: [["জিনিস", title], ...(qty ? [["মাপ", `${formatQuantity(qty.qtyMilli)} ${qty.unit}`] as DraftLine] : []), ["ক্যাটাগরি", category.name],
             ...(amount.poisha ? [["আনুমানিক দাম", formatMoney(amount.poisha)] as DraftLine] : [])] },
       };
     }
@@ -712,7 +852,15 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         [/ক্যাটাগরি|category/, "/categories", "ক্যাটাগরি"], [/সেটিংস|settings|ব্যাকআপ|backup/, "/settings", "সেটিংস"],
         [/হোম|home/, "/", "হোম"],
       ];
-      const page = pages.find(([re]) => re.test(lower)) ?? pages[7];
+      const page = pages.find(([re]) => re.test(lower));
+      // No page was actually named: do not wander off to Settings on a guess.
+      if (!page) {
+        return {
+          ...base,
+          text: "কথাটা ঠিক ধরতে পারিনি। আমি ছোট একটা অফলাইন মডেল — হিসাবের কথা (খরচ, আয়, বাকি, বাজেট, ওয়ালেট) সবচেয়ে ভালো বুঝি। একটু অন্যভাবে লিখবেন?",
+          suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "তুমি কী কী করতে পারো"],
+        };
+      }
       return {
         ...base, text: `${page[2]} পেজে যাওয়ার খসড়া করেছি।`,
         draft: { type: "navigate", auto: true, id: uid(), path: page[1], summary: "পেজে যাওয়া", lines: [["পেজ", page[2]]] },
@@ -729,7 +877,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const catPick = pickCategory(tokens, pool, text);
       if (!catPick.category) {
         return {
-          ...base,
+          ...base, ask: "category",
           text: catPick.ambiguous.length
             ? `একাধিক ক্যাটাগরি মিলেছে: ${catPick.ambiguous.map((c) => c.name).join(", ")}।`
             : "ক্যাটাগরি বুঝতে পারিনি। ক্যাটাগরির নাম লিখুন।",
@@ -743,23 +891,27 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         wallet = pick.wallet ?? (pick.ambiguous.length ? null : defaultWallet);
         if (!wallet) {
           return {
-            ...base,
+            ...base, ask: "wallet",
             text: pick.ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${pick.ambiguous.map((w) => w.name).join(", ")}।` : "কোন ওয়ালেট ব্যবহার করব?",
             suggest: (pick.ambiguous.length ? pick.ambiguous : wallets).map((w) => `${text} ${w.name}`),
           };
         }
       }
       const ownTokens = [...nameTokens(category.name), ...wallets.flatMap((w) => nameTokens(w.name))];
-      const title = titleFrom(text, amount.tokensUsed, ownTokens) || category.name;
+      const qty = extractQty(text);
+      const skip = new Set([...amount.tokensUsed, ...(qty ? tokenize(qty.raw) : []), "তারিখ", "তারিখে", ...Object.keys(MONTH_INDEX)]);
+      const title = titleFrom(text, skip, ownTokens) || category.name;
       return {
         ...base, text: vary(text, DRAFT_OK),
         draft: {
           type: "add", id: uid(), kind, title, amount: amount.poisha, categoryId: category.id,
           walletId: wallet?.id ?? null, date, paid: !isDue, party: isDue ? title : null,
+          qtyMilli: qty?.qtyMilli ?? null, unit: qty?.unit ?? null,
           summary: isDue ? "নতুন বাকি" : kind === "expense" ? "নতুন খরচ" : "নতুন আয়",
           lines: [
             ["ধরন", isDue ? (kind === "expense" ? "বাকি (দিতে হবে)" : "বাকি (পাবেন)") : kind === "expense" ? "খরচ" : "আয়"],
             ["শিরোনাম", title], ["পরিমাণ", formatMoney(amount.poisha)],
+            ...(qty ? [["মাপ", `${formatQuantity(qty.qtyMilli)} ${qty.unit}`] as DraftLine] : []),
             ["ক্যাটাগরি", category.name], ["তারিখ", formatDate(date)],
             isDue ? ["অবস্থা", "বাকি (এখনো মেটেনি)"] : ["ওয়ালেট", wallet!.name],
           ],

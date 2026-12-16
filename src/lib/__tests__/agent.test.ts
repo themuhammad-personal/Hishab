@@ -90,14 +90,18 @@ describe("agent — everything the UI can do", () => {
     expect(d?.type).toBe("budget");
     if (d?.type === "budget") expect(d.limit).toBe(0);
   });
-  it("exports and sync are automatic, reset is never automatic", () => {
+  it("exports are automatic, reset is never automatic", () => {
     const b = first("ব্যাকআপ ডাউনলোড করো");
-    const s = first("এখনই সিঙ্ক করো");
     const r = first("সব ডেটা মুছে ফেলো");
     expect(b?.auto).toBe(true);
-    expect(s?.auto).toBe(true);
     expect(r?.type).toBe("action");
     expect(r?.auto).toBeFalsy();
+  });
+  it("cloud sync is gone: asking for it explains the backup file instead of pretending", () => {
+    const s = ask("এখনই সিঙ্ক করো");
+    expect(s.draft).toBeUndefined();
+    expect(s.text).toMatch(/সিঙ্ক.*নেই/);
+    expect(s.text).toContain("ব্যাকআপ");
   });
   it("theme and digits", () => {
     const t = first("ডার্ক মোড চালু করো");

@@ -1,23 +1,25 @@
-"use client";
-
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { derive, remainingOf, type Derived } from "./accounting";
-import { mergeLedgers, validateLedger } from "./backup";
-import { currentMonthKey, isValidDate } from "./dates";
-import { SYNC_KEY_RE, emptyLedger, uid } from "./defaults";
+import { makeBackup, mergeLedgers, validateLedger } from "./backup";
+import { downloadText, mergeCsvRows, transactionsCsv, type CsvMergeResult, type CsvRow } from "./csv";
+import { currentMonthKey, isValidDate, todayISO } from "./dates";
+import { emptyLedger, uid } from "./defaults";
 import { pushSnapshot } from "./safety";
 import { setDigitMode } from "./money";
+import { mirrorLedger, readMirror, requestPersistence } from "./vault";
 import type {
-  Category, Direction, Kind, Ledger, Priority, Settings, SyncState, Todo, Transfer, Tx, Wallet,
+  Category, Direction, Kind, Ledger, Priority, Settings, Todo, Transfer, Tx, Wallet,
 } from "./types";
 
+/** Storage keys are unchanged since v1, so every earlier install opens with its data intact. */
 const LS_LEDGER = "hishab:ledger:v1";
-const LS_ID = "hishab:ledger-id";
 const LS_SETTINGS = "hishab:settings";
-const LS_VERSION = "hishab:server-version";
+const LS_BACKUP_AT = "hishab:last-backup";
+/** Keys of the removed cloud sync. They held a private key and a server version; both are deleted on boot. */
+const LEGACY_SYNC_KEYS = ["hishab:ledger-id", "hishab:server-version"];
 
 export type Result = { ok: true; id?: string } | { ok: false; error: string };
 const fail = (error: string): Result => ({ ok: false, error });
@@ -73,12 +75,17 @@ interface AppValue {
   derived: Derived;
   settings: Settings;
   setSettings: (s: Partial<Settings>) => void;
+  /** The theme actually on screen ("system" resolved). */
+  dark: boolean;
   month: string;
   setMonth: (m: string) => void;
-  sync: SyncState;
-  syncNow: () => void;
-  ledgerId: string;
-  connectLedger: (id: string) => Promise<Result>;
+  /** When the user last saved a full backup file from this device (0 = never). */
+  lastBackupAt: number;
+  /** Downloads the full JSON backup and remembers the moment. */
+  exportBackup: () => void;
+  exportCsv: (monthKey?: string) => void;
+  /** Adds rows of a transactions CSV; duplicates are skipped. */
+  importCsv: (rows: CsvRow[]) => Result & Partial<CsvMergeResult>;
   sheet: Sheet | null;
   openSheet: (s: Sheet) => void;
   closeSheet: () => void;
@@ -98,6 +105,7 @@ interface AppValue {
   restoreTransaction: (id: string) => void;
 
   addTransaction: (i: NewTx) => Result;
+  /** `walletId` in the patch moves the transaction's existing payments to that wallet. */
   updateTransaction: (id: string, p: Partial<NewTx>) => Result;
   deleteTransaction: (id: string) => void;
   addPayment: (i: { txId: string; walletId: string; amount: number; date: string; note?: string | null }) => Result;
@@ -113,6 +121,8 @@ interface AppValue {
   deleteTodo: (id: string) => void;
   setBudget: (monthKey: string, limit: number) => void;
   setCategoryBudget: (monthKey: string, categoryId: string, limit: number) => void;
+  /** Copies the month limit and every category limit from one month to another. Returns how many were copied. */
+  copyBudget: (fromMonth: string, toMonth: string) => number;
   replaceLedger: (l: Ledger) => Result;
   mergeLedger: (l: Ledger) => Result;
   resetAll: () => void;
@@ -127,16 +137,54 @@ export function useApp(): AppValue {
 }
 
 const stamp = () => Date.now();
+
+const parseLedger = (raw: string | null | undefined): Ledger | null => {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return validateLedger(parsed).length ? null : (parsed as Ledger);
+  } catch {
+    return null;
+  }
+};
+
+/** Everything kept in localStorage, read once before the first paint. */
+function loadStored() {
+  let raw: string | null = null;
+  let settings: Settings = { theme: "system", digits: "bn" };
+  let lastBackupAt = 0;
+  try {
+    raw = localStorage.getItem(LS_LEDGER);
+    const s = JSON.parse(localStorage.getItem(LS_SETTINGS) ?? "null");
+    if (s && typeof s === "object") {
+      settings = { theme: s.theme === "dark" || s.theme === "light" ? s.theme : "system", digits: s.digits === "en" ? "en" : "bn" };
+    }
+    lastBackupAt = Number(localStorage.getItem(LS_BACKUP_AT) ?? 0) || 0;
+  } catch {
+    /* storage blocked: the app still runs for this session */
+  }
+  return { raw, ledger: parseLedger(raw), settings, lastBackupAt };
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+const subscribeSystemDark = (cb: () => void) => {
+  const mq = window.matchMedia(DARK_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
 const clean = (s: string | null | undefined) => (s ?? "").trim();
 const orNull = (s: string | null | undefined) => (clean(s) ? clean(s) : null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [ledger, setLedger] = useState<Ledger>(() => emptyLedger());
-  const [settings, setSettingsState] = useState<Settings>({ theme: "system", digits: "bn" });
+  const [boot] = useState(loadStored);
+  // With a readable ledger in localStorage the app is ready on the very first frame.
+  const [ready, setReady] = useState(() => Boolean(boot.ledger));
+  const [ledger, setLedger] = useState<Ledger>(() => boot.ledger ?? emptyLedger());
+  const [settings, setSettingsState] = useState<Settings>(boot.settings);
   const [month, setMonth] = useState(currentMonthKey());
-  const [sync, setSync] = useState<SyncState>("local");
-  const [ledgerId, setLedgerId] = useState("");
+  const [lastBackupAt, setLastBackupAt] = useState(boot.lastBackupAt);
+  const systemDark = useSyncExternalStore(subscribeSystemDark, () => window.matchMedia(DARK_QUERY).matches === true, () => false);
+  const dark = settings.theme === "dark" || (settings.theme === "system" && systemDark);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [confirmState, setConfirm] = useState<ConfirmOptions | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -144,12 +192,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantSeed, setAssistantSeed] = useState("");
 
-  const dirty = useRef(false);
   const ledgerRef = useRef(ledger);
-  const idRef = useRef("");
-  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pushing = useRef(false);
   const toastSeq = useRef(0);
+  const mirrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mirrorDirty = useRef(false);
 
   // keep module-level digit formatter in step with settings
   setDigitMode(settings.digits);
@@ -164,208 +210,87 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), opts?.action ? 7000 : 3800);
   }, []);
 
-  /* ---------------- sync ---------------- */
-  const push = useCallback(async function push() {
-    const id = idRef.current;
-    if (!id || pushing.current) return;
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setSync("offline");
-      return;
-    }
-    pushing.current = true;
-    setSync("syncing");
-    try {
-      let accepted = false;
-      for (let attempt = 0; attempt < 4 && !accepted; attempt++) {
-        dirty.current = false;
-        const base = Number(localStorage.getItem(LS_VERSION) ?? 0);
-        const res = await fetch(`/api/ledger/${id}`, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ data: ledgerRef.current, baseVersion: base }),
-        });
-        if (id !== idRef.current) return; // sync key was switched while we were in flight
-        if (res.status === 409) {
-          const server = (await res.json()) as { data: Ledger; version: number };
-          if (!validateLedger(server.data).length) {
-            const merged = mergeLedgers(ledgerRef.current, server.data);
-            ledgerRef.current = merged;
-            setLedger(merged);
-            localStorage.setItem(LS_LEDGER, JSON.stringify(merged));
-          }
-          localStorage.setItem(LS_VERSION, String(server.version));
-          continue;
-        }
-        if (!res.ok) throw new Error(String(res.status));
-        const out = (await res.json()) as { version: number };
-        localStorage.setItem(LS_VERSION, String(out.version));
-        accepted = true;
-      }
-      if (!accepted) throw new Error("conflict");
-      setSync(dirty.current ? "local" : "synced");
-      if (dirty.current) pushTimer.current = setTimeout(push, 400);
-    } catch {
-      dirty.current = true;
-      setSync(typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "failed");
-    } finally {
-      pushing.current = false;
-    }
+  /* ---------------- storage: localStorage (live) + IndexedDB (second copy) ---------------- */
+  const flushMirror = useCallback(() => {
+    if (mirrorTimer.current) clearTimeout(mirrorTimer.current);
+    mirrorTimer.current = null;
+    if (!mirrorDirty.current) return;
+    mirrorDirty.current = false;
+    void mirrorLedger(JSON.stringify(ledgerRef.current), todayISO());
   }, []);
 
-  const schedulePush = useCallback(() => {
-    if (pushTimer.current) clearTimeout(pushTimer.current);
-    setSync("local");
-    pushTimer.current = setTimeout(push, 900);
-  }, [push]);
-
-  const syncNow = useCallback(() => {
-    if (pushTimer.current) clearTimeout(pushTimer.current);
-    dirty.current = true;
-    push();
-  }, [push]);
+  const scheduleMirror = useCallback(() => {
+    mirrorDirty.current = true;
+    if (mirrorTimer.current) clearTimeout(mirrorTimer.current);
+    mirrorTimer.current = setTimeout(flushMirror, 1200);
+  }, [flushMirror]);
 
   /* ---------------- boot ---------------- */
-  const lastPull = useRef(0);
-
-  /** Pull the server copy, merge it into the local one and push the result if anything differs. */
-  const reconcile = useCallback(async (opts?: { adoptServer?: boolean }) => {
-    const id = idRef.current;
-    if (!id) return;
-    if (!navigator.onLine) return setSync("offline");
-    try {
-      setSync("syncing");
-      const res = await fetch(`/api/ledger/${id}`, { cache: "no-store" });
-      if (id !== idRef.current) return;
-      if (res.status === 404) {
-        dirty.current = true;
-        return void push();
-      }
-      if (!res.ok) throw new Error();
-      const server = (await res.json()) as { data: Ledger; version: number };
-      const known = Number(localStorage.getItem(LS_VERSION) ?? 0);
-      if (server.version !== known && !validateLedger(server.data).length) {
-        // adopt wholesale only while the user has not typed anything yet; otherwise merge
-        const merged = opts?.adoptServer && !dirty.current ? server.data : mergeLedgers(ledgerRef.current, server.data);
-        ledgerRef.current = merged;
-        setLedger(merged);
-        localStorage.setItem(LS_LEDGER, JSON.stringify(merged));
-        localStorage.setItem(LS_VERSION, String(server.version));
-      }
-      if (dirty.current || server.version !== known) {
-        dirty.current = true;
-        push();
-      } else setSync("synced");
-    } catch {
-      setSync(navigator.onLine ? "failed" : "offline");
-    }
-  }, [push]);
-
   useEffect(() => {
-    let l: Ledger | null = null;
-    let raw: string | null = null;
+    let cancelled = false;
     try {
-      raw = localStorage.getItem(LS_LEDGER);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (!validateLedger(parsed).length) l = parsed as Ledger;
-      }
-    } catch {
-      /* handled below */
-    }
+      for (const k of LEGACY_SYNC_KEYS) localStorage.removeItem(k);
+    } catch { /* nothing to clean */ }
     // A stored ledger that fails validation must never be silently replaced by an empty one:
     // park the raw text as a safety snapshot first so it can be inspected/exported later.
-    let unreadable = false;
-    if (raw && !l) {
-      unreadable = pushSnapshot("অপঠনযোগ্য ডেটা (স্বয়ংক্রিয়)", raw);
-    }
-    const fresh = !l;
-    const initial = l ?? emptyLedger();
-    let id = localStorage.getItem(LS_ID);
-    if (!id || !SYNC_KEY_RE.test(id)) {
-      // Older builds could mint a non-UUID key over plain http; the server rejects those.
-      id = uid();
-      localStorage.setItem(LS_ID, id);
-      localStorage.setItem(LS_VERSION, "0");
-    }
-    try {
-      const s = JSON.parse(localStorage.getItem(LS_SETTINGS) ?? "null");
-      if (s && typeof s === "object") {
-        setSettingsState({
-          theme: s.theme === "dark" || s.theme === "light" ? s.theme : "system",
-          digits: s.digits === "en" ? "en" : "bn",
-        });
-      }
-    } catch {
-      /* ignore */
-    }
-    idRef.current = id;
-    ledgerRef.current = initial;
-    setLedger(initial);
-    setLedgerId(id);
-    if (fresh) localStorage.setItem(LS_LEDGER, JSON.stringify(initial));
-    setReady(true);
-    if (unreadable) {
-      setTimeout(() => toast("সংরক্ষিত ডেটা পড়া যায়নি। কপিটি সেটিংসের “নিরাপত্তা কপি”-তে রাখা আছে।", { tone: "error" }), 600);
-    }
+    const unreadable = boot.raw && !boot.ledger ? pushSnapshot("অপঠনযোগ্য ডেটা (স্বয়ংক্রিয়)", boot.raw) : false;
 
-    // First launch on this device with a server copy → adopt it instead of merging two seeds.
-    reconcile({ adoptServer: fresh });
+    if (boot.ledger) {
+      // make sure the second copy exists for installs that predate it
+      const raw = boot.raw!;
+      void readMirror().then((m) => { if (!m && !cancelled) void mirrorLedger(raw, todayISO()); });
+    } else {
+      // localStorage is empty or unreadable: before starting a blank book, look for the second copy.
+      let settled = false;
+      const finish = (mirror: Ledger | null) => {
+        if (settled || cancelled) return;
+        settled = true;
+        const initial = mirror ?? ledgerRef.current;
+        ledgerRef.current = initial;
+        setLedger(initial);
+        try { localStorage.setItem(LS_LEDGER, JSON.stringify(initial)); } catch { /* reported on the first save */ }
+        setReady(true);
+        const note = mirror ? "খাতাটি এই ডিভাইসের দ্বিতীয় কপি থেকে ফিরিয়ে আনা হয়েছে"
+          : unreadable ? "সংরক্ষিত ডেটা পড়া যায়নি। কপিটি সেটিংসের “নিরাপত্তা কপি”-তে রাখা আছে।" : "";
+        if (note) setTimeout(() => toast(note, { tone: mirror ? "success" : "error" }), 600);
+      };
+      void readMirror().then((m) => finish(parseLedger(m?.raw)));
+      setTimeout(() => finish(null), 1500);
+    }
+    void requestPersistence();
 
+    // another tab of the app changed the ledger
     const onStorage = (e: StorageEvent) => {
-      if (e.key === LS_LEDGER && e.newValue) {
-        try {
-          const next = JSON.parse(e.newValue);
-          if (!validateLedger(next).length) {
-            ledgerRef.current = next;
-            setLedger(next);
-          }
-        } catch {
-          /* ignore */
-        }
+      if (e.key !== LS_LEDGER || !e.newValue) return;
+      const next = parseLedger(e.newValue);
+      if (next) {
+        ledgerRef.current = next;
+        setLedger(next);
       }
     };
-    const onOnline = () => {
-      lastPull.current = Date.now();
-      reconcile();
-    };
-    // Coming back to the app (tab/PWA focus) is the moment another device's changes matter.
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() - lastPull.current < 20_000) return;
-      lastPull.current = Date.now();
-      if (dirty.current) push();
-      else reconcile();
-    };
-    const onOffline = () => setSync("offline");
+    // the app is being hidden or closed: write the second copy now
+    const onHide = () => { if (document.visibilityState === "hidden") flushMirror(); };
     window.addEventListener("storage", onStorage);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", flushMirror);
+    document.addEventListener("visibilitychange", onHide);
     return () => {
+      cancelled = true;
       window.removeEventListener("storage", onStorage);
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", flushMirror);
+      document.removeEventListener("visibilitychange", onHide);
     };
-  }, [push, reconcile, toast]);
+  }, [boot, toast, flushMirror]);
 
   /* ---------------- theme ---------------- */
   useEffect(() => {
-    const apply = () => {
-      const dark = settings.theme === "dark" || (settings.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#101C17" : "#F7F8F3");
-    };
-    apply();
-    const mq = matchMedia("(prefers-color-scheme: dark)");
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, [settings.theme]);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#18130f" : "#f3ede0");
+  }, [dark]);
 
   const setSettings = useCallback((p: Partial<Settings>) => {
     setSettingsState((s) => {
       const next = { ...s, ...p };
-      localStorage.setItem(LS_SETTINGS, JSON.stringify(next));
+      try { localStorage.setItem(LS_SETTINGS, JSON.stringify(next)); } catch { /* kept for this session */ }
       return next;
     });
   }, []);
@@ -381,10 +306,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch {
         toast("ডিভাইসে জায়গা নেই — ডেটা সংরক্ষণ করা যায়নি", { tone: "error" });
       }
-      dirty.current = true;
-      schedulePush();
+      scheduleMirror();
     },
-    [schedulePush, toast],
+    [scheduleMirror, toast],
   );
 
   const read = () => ledgerRef.current;
@@ -444,13 +368,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const categoryId = p.categoryId ?? tx.categoryId;
     const cat = l.categories.find((c) => c.id === categoryId);
     if (!cat || cat.kind !== tx.kind) return fail("ক্যাটাগরি বেছে নিন");
+    const moveTo = p.walletId && p.walletId !== tx.walletId ? l.wallets.find((w) => w.id === p.walletId && !w.archived) : undefined;
+    if (p.walletId && p.walletId !== tx.walletId && !moveTo) return fail("ওয়ালেট বেছে নিন");
     const remaining = amount - paid;
     const dueDirection: Direction | null = remaining > 0 ? tx.dueDirection ?? (tx.kind === "expense" ? "payable" : "receivable") : tx.dueDirection ?? null;
     commit((cur) => ({
       ...cur,
+      payments: moveTo
+        ? cur.payments.map((x) => (x.txId === id && !x.deletedAt ? { ...x, walletId: moveTo.id, updatedAt: stamp() } : x))
+        : cur.payments,
       transactions: cur.transactions.map((t) =>
         t.id !== id ? t : {
           ...t,
+          walletId: moveTo && paid > 0 ? moveTo.id : t.walletId,
           title: p.title !== undefined ? clean(p.title) || cat.name : t.title,
           amount, categoryId, date, dueDirection,
           dueDate: p.dueDate !== undefined ? p.dueDate : t.dueDate,
@@ -495,7 +425,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const deletePayment: AppValue["deletePayment"] = useCallback((id) => {
     const p = read().payments.find((x) => x.id === id && !x.deletedAt);
     if (!p) return;
-    // Tombstone instead of removal: a cancelled payment must stay cancelled after a sync merge.
+    // Tombstone instead of removal: a cancelled payment must stay cancelled after a backup merge.
     const setDeleted = (deletedAt: number | null) => (cur: Ledger): Ledger => {
       const ts = stamp();
       return {
@@ -593,7 +523,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setBudget: AppValue["setBudget"] = useCallback((monthKey, limit) => {
     commit((cur) => ({
       ...cur,
-      // limit 0 is kept as a tombstone ('no budget') so that removal wins over a stale copy on merge
+      // limit 0 is kept as a tombstone ('no budget') so that removal wins over a stale copy when a backup is merged
       budgets: [...cur.budgets.filter((b) => b.monthKey !== monthKey), ...(limit > 0 || cur.budgets.some((b) => b.monthKey === monthKey) ? [{ monthKey, limit: Math.max(0, limit), updatedAt: stamp() }] : [])],
     }));
   }, [commit]);
@@ -606,6 +536,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...(limit > 0 || cur.categoryBudgets.some((b) => b.monthKey === monthKey && b.categoryId === categoryId) ? [{ monthKey, categoryId, limit: Math.max(0, limit), updatedAt: stamp() }] : []),
       ],
     }));
+  }, [commit]);
+
+  const copyBudget: AppValue["copyBudget"] = useCallback((fromMonth, toMonth) => {
+    const l = read();
+    const total = l.budgets.find((b) => b.monthKey === fromMonth)?.limit ?? 0;
+    const perCat = l.categoryBudgets.filter((b) => b.monthKey === fromMonth && b.limit > 0);
+    if (!total && !perCat.length) return 0;
+    const ts = stamp();
+    commit((cur) => ({
+      ...cur,
+      budgets: total ? [...cur.budgets.filter((b) => b.monthKey !== toMonth), { monthKey: toMonth, limit: total, updatedAt: ts }] : cur.budgets,
+      categoryBudgets: [
+        ...cur.categoryBudgets.filter((b) => !(b.monthKey === toMonth && perCat.some((x) => x.categoryId === b.categoryId))),
+        ...perCat.map((b) => ({ monthKey: toMonth, categoryId: b.categoryId, limit: b.limit, updatedAt: ts })),
+      ],
+    }));
+    return (total ? 1 : 0) + perCat.length;
   }, [commit]);
 
   const replaceLedger: AppValue["replaceLedger"] = useCallback((l) => {
@@ -629,30 +576,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     commit(() => emptyLedger());
   }, [commit]);
 
-  const connectLedger: AppValue["connectLedger"] = useCallback(async (raw) => {
-    const id = raw.trim().toLowerCase();
-    if (!SYNC_KEY_RE.test(id)) return fail("সিঙ্ক কী সঠিক নয়");
-    try {
-      const res = await fetch(`/api/ledger/${id}`, { cache: "no-store" });
-      if (res.status === 404) return fail("এই কী দিয়ে কোনো খাতা পাওয়া যায়নি");
-      if (!res.ok) return fail("সার্ভারে সংযোগ ব্যর্থ");
-      const server = (await res.json()) as { data: Ledger; version: number };
-      if (validateLedger(server.data).length) return fail("সার্ভারের ডেটা পড়া যায়নি");
-      pushSnapshot("অন্য সিঙ্ক কী যুক্ত করার আগে", JSON.stringify(read()));
-      idRef.current = id;
-      setLedgerId(id);
-      localStorage.setItem(LS_ID, id);
-      localStorage.setItem(LS_VERSION, String(server.version));
-      ledgerRef.current = server.data;
-      setLedger(server.data);
-      localStorage.setItem(LS_LEDGER, JSON.stringify(server.data));
-      dirty.current = false;
-      setSync("synced");
-      return { ok: true };
-    } catch {
-      return fail("ইন্টারনেট সংযোগ পাওয়া যায়নি");
-    }
+  /* ---------------- files: the only way data leaves or enters this device ---------------- */
+  const exportBackup = useCallback(() => {
+    const l = read();
+    downloadText(`hishab-backup-${todayISO()}.json`, "application/json", JSON.stringify(makeBackup(l), null, 2));
+    const at = stamp();
+    setLastBackupAt(at);
+    try { localStorage.setItem(LS_BACKUP_AT, String(at)); } catch { /* reminder only */ }
   }, []);
+
+  const exportCsv = useCallback((monthKey?: string) => {
+    const l = read();
+    downloadText(monthKey ? `hishab-${monthKey}.csv` : "hishab-all.csv", "text/csv", transactionsCsv(l, derive(l), monthKey));
+  }, []);
+
+  const importCsv: AppValue["importCsv"] = useCallback((rows) => {
+    const out = mergeCsvRows(read(), rows);
+    const errs = validateLedger(out.ledger);
+    if (errs.length) return fail("CSV যোগ করা যায়নি: " + errs[0]);
+    if (!out.added) return { ok: true, ...out };
+    pushSnapshot("CSV যোগ করার আগে", JSON.stringify(read()));
+    commit(() => out.ledger);
+    return { ok: true, ...out };
+  }, [commit]);
 
   const openAssistant = useCallback((seed = "") => {
     setAssistantSeed(seed);
@@ -662,7 +608,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const closeAssistant = useCallback(() => setAssistantOpen(false), []);
 
   const value: AppValue = {
-    ready, ledger, derived, settings, setSettings, month, setMonth, sync, syncNow, ledgerId, connectLedger,
+    ready, ledger, derived, settings, setSettings, dark, month, setMonth,
+    lastBackupAt, exportBackup, exportCsv, importCsv,
     sheet, openSheet: setSheet, closeSheet: () => setSheet(null),
     confirmState, askConfirm: setConfirm, closeConfirm: () => setConfirm(null),
     toasts, toast, dismissToast, menuOpen, setMenuOpen,
@@ -671,7 +618,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     restoreTransaction,
     addTransaction, updateTransaction, deleteTransaction, addPayment, deletePayment,
     saveWallet, setWalletArchived, addTransfer, deleteTransfer, saveCategory, setCategoryArchived,
-    saveTodo, toggleTodo, deleteTodo, setBudget, setCategoryBudget, replaceLedger, mergeLedger, resetAll,
+    saveTodo, toggleTodo, deleteTodo, setBudget, setCategoryBudget, copyBudget, replaceLedger, mergeLedger, resetAll,
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

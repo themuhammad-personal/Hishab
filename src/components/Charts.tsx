@@ -1,5 +1,3 @@
-"use client";
-
 import { formatCompact, formatMoney, formatNumber } from "@/lib/money";
 import { WEEKDAYS, fromISO, todayISO } from "@/lib/dates";
 

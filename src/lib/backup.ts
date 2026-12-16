@@ -62,8 +62,8 @@ export function validateLedger(input: unknown): string[] {
     else if (!walletIds.has(p.walletId)) fail("পরিশোধ এমন ওয়ালেটের সাথে যুক্ত যা নেই");
   }
   // NOTE: "paid > amount" is deliberately NOT an error. Two devices can each record the
-  // last instalment while offline; after a merge that is a real (if odd) state. Rejecting it
-  // would make the ledger unloadable and unsyncable. `findOverpaid` reports it instead and
+  // last instalment and later be merged through a backup file; that is a real (if odd) state.
+  // Rejecting it would make the ledger unloadable. `findOverpaid` reports it instead and
   // accounting clamps the displayed paid/remaining values.
   for (const t of L.transfers) {
     if (!isStr(t?.id) || !isInt(t.amount) || t.amount <= 0 || !isValidDate(t.date)) fail("স্থানান্তরের তথ্য সঠিক নয়");
@@ -144,7 +144,7 @@ function mergeById<T extends Stamped>(a: T[], b: T[]): T[] {
 /**
  * Merge `incoming` into `base`. Every collection is last-writer-wins per id, using
  * tombstones (`deletedAt`) for deletions — including payments and transfers — so that
- * "undo" and "restore" propagate correctly between devices. Records that exist on only one
+ * "undo" and "restore" survive merging a backup made on another device. Records that exist on only one
  * side are always kept (nothing is ever dropped by a merge).
  */
 export function mergeLedgers(base: Ledger, incoming: Ledger): Ledger {
@@ -171,4 +171,22 @@ export function mergeLedgers(base: Ledger, incoming: Ledger): Ledger {
     categoryBudgets: [...cb.values()],
     updatedAt: Math.max(base.updatedAt ?? 0, incoming.updatedAt ?? 0, Date.now()),
   };
+}
+
+/** Whole days since the last backup file was saved from this device; null = never. */
+export function backupAgeDays(lastBackupAt: number, now = Date.now()): number | null {
+  return lastBackupAt > 0 ? Math.max(0, Math.floor((now - lastBackupAt) / 86400000)) : null;
+}
+
+/**
+ * The ledger lives on one device only, so a stale backup is the single real risk to it.
+ * A reminder is due when there is something to lose and either no file was ever saved, or
+ * the last one is two weeks old and the books have changed since.
+ */
+export function backupDue(l: Ledger, lastBackupAt: number, now = Date.now()): boolean {
+  const records = l.transactions.length + l.transfers.length + l.todos.length;
+  if (!records) return false;
+  const age = backupAgeDays(lastBackupAt, now);
+  if (age == null) return records >= 5;
+  return age >= 14 && (l.updatedAt ?? 0) > lastBackupAt;
 }

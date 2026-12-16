@@ -1,48 +1,29 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { dueItems, openDueTotals } from "@/lib/accounting";
+import { useBackClose } from "@/lib/backstack";
+import { backupAgeDays, backupDue } from "@/lib/backup";
+import { banglaDate, formatDateLong, todayISO } from "@/lib/dates";
 import { formatNumber } from "@/lib/money";
+import { useOffline } from "@/lib/offline";
 import { useApp } from "@/lib/store";
-import { AssistantHost } from "./AssistantPanel";
-import { Icon, Logo } from "./Icon";
+import { Icon, Logo, Wordmark } from "./Icon";
+import { MunshiHost, MunshiSeal } from "./Munshi";
 import { Sheets, ConfirmDialog, Toasts } from "./Sheets";
-import { Sheet, Skeleton, cx } from "./ui";
+import { Skeleton, asset, cx } from "./ui";
 
 type NavItem = { href: string; label: string; icon: string };
 
-/** Sidebar (desktop) groups. The assistant is not a page — it is a panel, so it is not listed here. */
-const GROUPS: { title: string; items: NavItem[] }[] = [
-  {
-    title: "দৈনন্দিন",
-    items: [
-      { href: "/", label: "হোম", icon: "home" },
-      { href: "/transactions", label: "লেনদেন", icon: "list" },
-      { href: "/dues", label: "বাকির খাতা", icon: "receipt" },
-      { href: "/wallets", label: "ওয়ালেট", icon: "wallet" },
-    ],
-  },
-  {
-    title: "পরিকল্পনা",
-    items: [
-      { href: "/shopping", label: "কেনার তালিকা", icon: "basket" },
-      { href: "/budget", label: "বাজেট", icon: "target" },
-      { href: "/reports", label: "রিপোর্ট", icon: "chart" },
-      { href: "/categories", label: "ক্যাটাগরি", icon: "tag" },
-    ],
-  },
-];
-
-/** What the mobile dock does not already show. */
-const MORE: NavItem[] = [
+/** Every section of the app lives in the sidebar; the dock only repeats the three used daily. */
+const NAV: NavItem[] = [
+  { href: "/", label: "হোম", icon: "home" },
+  { href: "/transactions", label: "লেনদেন", icon: "list" },
+  { href: "/dues", label: "বাকির খাতা", icon: "receipt" },
   { href: "/wallets", label: "ওয়ালেট", icon: "wallet" },
   { href: "/shopping", label: "কেনার তালিকা", icon: "basket" },
   { href: "/budget", label: "বাজেট", icon: "target" },
   { href: "/reports", label: "রিপোর্ট", icon: "chart" },
   { href: "/categories", label: "ক্যাটাগরি", icon: "tag" },
-  { href: "/settings", label: "সেটিংস", icon: "settings" },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -53,299 +34,346 @@ function useDueCount() {
   return open.payableCount + open.receivableCount;
 }
 
-export function SyncBadge({ compact }: { compact?: boolean }) {
-  const { sync, syncNow } = useApp();
-  const m = {
-    local: { t: "লোকাল", icon: "cloud-off", c: "bg-primarysoft text-primary" },
-    syncing: { t: "সিঙ্ক হচ্ছে…", icon: "refresh", c: "bg-bluesoft text-blue" },
-    synced: { t: "সিঙ্ক হয়েছে", icon: "cloud", c: "bg-primarysoft text-primary" },
-    failed: { t: "সিঙ্ক হয়নি — আবার চেষ্টা", icon: "alert", c: "bg-rosesoft text-rose" },
-    offline: { t: "অফলাইন", icon: "cloud-off", c: "bg-goldsoft text-goldink" },
-  }[sync];
-  return (
-    <button
-      type="button"
-      onClick={syncNow}
-      title={sync === "failed" ? "আবার চেষ্টা করুন" : "ডেটা এই ডিভাইসেই আগে সংরক্ষিত হয়"}
-      className={cx("inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold", m.c)}
-    >
-      <Icon name={m.icon} size={16} className={sync === "syncing" ? "animate-[spin_1.2s_linear_infinite]" : ""} />
-      {!compact && m.t}
-      {compact && <span className="sr-only">{m.t}</span>}
-    </button>
-  );
+/** The one "add" of the current screen — the same action behind the dock's ＋ and the sidebar button. */
+function useContextAdd(): { label: string; run: () => void } {
+  const { pathname } = useLocation();
+  const { openSheet } = useApp();
+  if (pathname.startsWith("/dues")) return { label: "নতুন বাকি", run: () => openSheet({ type: "entry", direction: "payable" }) };
+  if (pathname.startsWith("/wallets")) return { label: "নতুন ওয়ালেট", run: () => openSheet({ type: "wallet" }) };
+  if (pathname.startsWith("/shopping")) return { label: "নতুন আইটেম", run: () => openSheet({ type: "todo" }) };
+  if (pathname.startsWith("/categories")) return { label: "নতুন খাত", run: () => openSheet({ type: "category" }) };
+  return { label: "নতুন হিসাব", run: () => openSheet({ type: "entry" }) };
 }
 
-function Brand() {
-  return (
-    <Link href="/" className="flex items-center gap-3" aria-label="হিসাব — হোমে যান">
-      <Logo size={40} />
-      <span className="leading-none">
-        <span className="block text-[24px] font-bold tracking-tight">হিসাব</span>
-        <span className="mt-0.5 block text-[10.5px] font-medium tracking-[0.22em] text-muted">HISHAB</span>
-      </span>
-    </Link>
-  );
-}
-
-function SideNav() {
-  const path = usePathname();
+/* ------------------------------------------------------------------ */
+/* Sidebar — a drawer on phones, a fixed column on wide screens        */
+/* ------------------------------------------------------------------ */
+function SideContent({ onClose, drawer }: { onClose?: () => void; drawer?: boolean }) {
+  const { pathname } = useLocation();
+  const app = useApp();
   const dueCount = useDueCount();
-  const link = (n: NavItem) => {
-    const active = isActive(path, n.href);
-    return (
-      <Link
-        key={n.href}
-        href={n.href}
-        aria-current={active ? "page" : undefined}
-        className={cx(
-          "group relative flex h-11 items-center gap-3 rounded-[12px] px-3 text-[15.5px] font-semibold transition-colors",
-          active ? "bg-primarysoft text-primary" : "text-ink/75 hover:bg-surface2 hover:text-ink",
-        )}
-      >
-        {active && <span className="absolute -left-4 top-2.5 h-6 w-1 rounded-r-full bg-primary" aria-hidden="true" />}
-        <Icon name={n.icon} size={20} strokeWidth={active ? 2.1 : 1.8} />
-        <span className="flex-1">{n.label}</span>
-        {n.href === "/dues" && dueCount > 0 && (
-          <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1.5 text-[11.5px] font-bold text-paper">{formatNumber(dueCount)}</span>
-        )}
-      </Link>
-    );
-  };
-  return (
-    <nav aria-label="প্রধান মেনু" className="flex flex-col gap-5">
-      {GROUPS.map((g) => (
-        <div key={g.title}>
-          <p className="mb-1 px-3 text-[11.5px] font-semibold tracking-[0.14em] text-muted">{g.title}</p>
-          <div className="flex flex-col gap-0.5">{g.items.map(link)}</div>
-        </div>
-      ))}
-    </nav>
-  );
-}
+  const add = useContextAdd();
+  const today = todayISO();
+  const night = app.dark;
+  const age = backupAgeDays(app.lastBackupAt);
+  const due = backupDue(app.ledger, app.lastBackupAt);
+  const settingsActive = isActive(pathname, "/settings");
 
-/** Floating dock: the assistant sits in the thumb's natural resting spot, centre-bottom. */
-function Dock() {
-  const path = usePathname();
-  const dueCount = useDueCount();
-  const { menuOpen, setMenuOpen, openAssistant, assistantOpen } = useApp();
-  const tab = (href: string, label: string, icon: string, badge = 0) => {
-    const active = isActive(path, href);
-    return (
-      <Link
-        href={href}
-        aria-current={active ? "page" : undefined}
-        className={cx("relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold transition active:scale-90", active ? "text-primary" : "text-muted")}
-      >
-        <span className={cx("grid h-7 w-12 place-items-center rounded-full transition-colors", active && "bg-primarysoft")}>
-          <Icon name={icon} size={21} strokeWidth={active ? 2.2 : 1.8} />
-        </span>
-        {label}
-        {badge > 0 && (
-          <span className="num absolute right-[calc(50%-24px)] top-1 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-rose px-1 text-[10.5px] font-bold leading-none text-paper">{formatNumber(badge)}</span>
-        )}
-      </Link>
-    );
-  };
   return (
-    <nav
-      aria-label="নিচের মেনু"
-      className="dock no-print fixed inset-x-3 bottom-[calc(0.65rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[460px] rounded-[26px] border border-line bg-surface/92 px-1.5 backdrop-blur-xl lg:hidden"
-    >
-      <div className="flex items-center">
-        {tab("/", "হোম", "home")}
-        {tab("/transactions", "লেনদেন", "list")}
-        <div className="flex flex-1 justify-center">
+    <>
+      <div className="flex items-start justify-between gap-2 border-b border-line px-4 pb-3.5">
+        <Link to="/" onClick={onClose} className="flex min-w-0 items-center gap-3" aria-label="হিসাব — হোমে যান">
+          <Logo size={42} />
+          <span className="min-w-0">
+            <Wordmark className="block text-[31px]" />
+            <span className="num mt-1 block truncate text-[12.5px] text-muted">{formatDateLong(today)}</span>
+            <span className="num block truncate text-[12px] text-muted">{banglaDate(today).text} বঙ্গাব্দ</span>
+          </span>
+        </Link>
+        {drawer && (
+          <button type="button" onClick={onClose} aria-label="সাইডবার বন্ধ করুন" className="press -mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-surface2">
+            <Icon name="close" size={21} />
+          </button>
+        )}
+      </div>
+
+      {!drawer && (
+        <div className="px-3 pt-4">
           <button
-            type="button"
-            onClick={() => openAssistant()}
-            aria-label="সহকারী খুলুন"
-            aria-expanded={assistantOpen}
-            className="assistant-orb -mt-7 grid h-[62px] w-[62px] place-items-center rounded-full text-onprimary ring-[5px] ring-[var(--paper)] transition active:scale-90"
+            type="button" onClick={add.run}
+            className="press flex h-12 w-full items-center gap-2.5 rounded-[10px] bg-primary px-4 text-[15.5px] font-semibold text-onprimary shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_10px_18px_-12px_var(--primary)] hover:brightness-110"
           >
-            <Icon name="sparkle" size={27} strokeWidth={2} />
+            <Icon name="plus" size={20} strokeWidth={2.3} />
+            <span className="flex-1 text-left">{add.label}</span>
+            <kbd className="rounded-md bg-white/15 px-1.5 font-sans text-[11.5px] font-semibold">N</kbd>
           </button>
         </div>
-        {tab("/dues", "বাকি", "receipt", dueCount)}
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          aria-expanded={menuOpen}
-          aria-haspopup="dialog"
-          className="flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold text-muted transition active:scale-90"
-        >
-          <span className="grid h-7 w-12 place-items-center"><Icon name="grid" size={21} strokeWidth={1.8} /></span>
-          আরও
-        </button>
-      </div>
-    </nav>
-  );
-}
+      )}
 
-/** "আরও" rises from the bottom like every other sheet in the app. */
-function MoreSheet() {
-  const { menuOpen, setMenuOpen } = useApp();
-  const path = usePathname();
-  if (!menuOpen) return null;
-  return (
-    <Sheet title="আরও" subtitle="বাকি সব বিভাগ" onClose={() => setMenuOpen(false)}>
-      <div className="grid grid-cols-3 gap-2.5 pb-2">
-        {MORE.map((n) => {
-          const active = isActive(path, n.href);
+      <nav aria-label="প্রধান মেনু" className="flex flex-col gap-0.5 px-3 pt-3">
+        {NAV.map((n) => {
+          const active = isActive(pathname, n.href);
           return (
             <Link
-              key={n.href}
-              href={n.href}
-              onClick={() => setMenuOpen(false)}
-              aria-current={active ? "page" : undefined}
+              key={n.href} to={n.href} onClick={onClose} aria-current={active ? "page" : undefined}
               className={cx(
-                "flex min-h-[96px] flex-col items-center justify-center gap-2 rounded-[20px] border px-2 text-center text-[13.5px] font-semibold transition active:scale-95",
-                active ? "border-primary/40 bg-primarysoft text-primary" : "border-line bg-surface text-ink",
+                "press group flex min-h-12 items-center gap-3 rounded-[9px] border-b border-line/60 px-2.5 text-[15.5px] last:border-b-0",
+                active ? "bg-paper font-semibold text-primary shadow-[inset_2.5px_0_0_var(--primary)]" : "font-medium text-ink hover:bg-surface2/70",
               )}
             >
-              <span className={cx("grid h-11 w-11 place-items-center rounded-2xl", active ? "bg-paper" : "bg-primarysoft text-primary")}><Icon name={n.icon} size={22} /></span>
-              {n.label}
+              <Icon name={n.icon} size={20} strokeWidth={active ? 2.1 : 1.8} className={active ? "text-primary" : "text-muted group-hover:text-primary"} />
+              <span className="flex-1">{n.label}</span>
+              {n.href === "/dues" && dueCount > 0 && (
+                <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1.5 text-[11.5px] font-semibold text-paper" aria-label={`${formatNumber(dueCount)}টি খোলা বাকি`}>{formatNumber(dueCount)}</span>
+              )}
+              <Icon name="chevron-right" size={16} className="text-muted/60" />
             </Link>
           );
         })}
+      </nav>
+
+      {/* the same bazaar as the home scene, kept small: the drawer is a page of the same book */}
+      <div className="relative mt-auto min-h-0 flex-1 overflow-hidden" aria-hidden="true">
+        <img src={asset(`scene/${night ? "night" : "day"}-sm.avif`)} alt="" loading="lazy" decoding="async" className="side-paint absolute inset-x-0 bottom-0 h-[min(100%,210px)] w-full object-cover object-[78%_70%] opacity-90" />
       </div>
-    </Sheet>
+
+      <div className="border-t border-line px-3 pt-2">
+        <Link
+          to="/settings" onClick={onClose} aria-current={settingsActive ? "page" : undefined}
+          className={cx("press flex min-h-12 items-center gap-3 rounded-[9px] px-2.5 text-[15px]", settingsActive ? "bg-paper font-semibold text-primary" : "font-medium text-ink hover:bg-surface2/70")}
+        >
+          <Icon name="settings" size={20} className={settingsActive ? "text-primary" : "text-muted"} />
+          <span className="flex-1">সেটিংস ও ব্যাকআপ</span>
+          {due && <span className="h-2 w-2 rounded-full bg-gold" aria-label="ব্যাকআপ নেওয়ার সময় হয়েছে" />}
+        </Link>
+        <p className="flex items-start gap-2 px-2.5 pb-1 pt-1.5 text-[12px] leading-snug text-muted">
+          <Icon name="device" size={14} className="mt-0.5 shrink-0" />
+          <span>
+            সব হিসাব শুধু এই ডিভাইসে · নেট লাগে না
+            <span className="num block">{age == null ? "এখনো ব্যাকআপ ফাইল নেওয়া হয়নি" : age === 0 ? "শেষ ব্যাকআপ: আজ" : `শেষ ব্যাকআপ: ${formatNumber(age)} দিন আগে`}</span>
+          </span>
+        </p>
+      </div>
+    </>
+  );
+}
+
+function Drawer() {
+  const { menuOpen, setMenuOpen } = useApp();
+  const ref = useRef<HTMLElement>(null);
+  const close = () => setMenuOpen(false);
+  useBackClose(menuOpen, close);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const panel = ref.current;
+    panel?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setMenuOpen(false);
+      if (e.key !== "Tab" || !panel) return;
+      const items = [...panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+      previous?.focus?.({ preventScroll: true });
+    };
+  }, [menuOpen, setMenuOpen]);
+
+  // drag the drawer back to the left edge to close it
+  const drag = useRef<{ x: number; y: number; dx: number; locked: boolean | null } | null>(null);
+  const onDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === "mouse") return;
+    drag.current = { x: e.clientX, y: e.clientY, dx: 0, locked: null };
+  };
+  const onMove = (e: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    const panel = ref.current;
+    if (!d || !panel) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (d.locked === null && Math.abs(dx) + Math.abs(dy) > 8) d.locked = Math.abs(dx) > Math.abs(dy);
+    if (!d.locked) return;
+    d.dx = Math.min(0, dx);
+    panel.style.transition = "none";
+    panel.style.transform = `translateX(${d.dx}px)`;
+  };
+  const onUp = () => {
+    const d = drag.current;
+    const panel = ref.current;
+    drag.current = null;
+    if (!d || !panel || !d.locked) return;
+    panel.style.transition = "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)";
+    if (d.dx < -72) {
+      panel.style.transform = "translateX(-104%)";
+      setTimeout(close, 170);
+    } else panel.style.transform = "";
+  };
+
+  if (!menuOpen) return null;
+  return (
+    <div className="no-print fixed inset-0 z-50 lg:hidden">
+      <div className="anim-fade absolute inset-0 bg-[var(--scrim)]" onClick={close} aria-hidden="true" />
+      <aside
+        ref={ref} id="sidebar" role="dialog" aria-modal="true" aria-label="সাইডবার" tabIndex={-1}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        onAnimationEnd={(e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove("anim-drawer"); }}
+        className="side anim-drawer absolute inset-y-0 left-0 flex w-[min(300px,86vw)] touch-pan-y flex-col overflow-y-auto overscroll-contain border-r border-line pb-[max(0.75rem,var(--bottom))] pt-[calc(0.9rem+var(--top))] shadow-[14px_0_38px_rgba(24,12,4,.26)] outline-none"
+      >
+        <SideContent drawer onClose={close} />
+      </aside>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Masthead (phones)                                                   */
+/* ------------------------------------------------------------------ */
+function Masthead() {
+  const app = useApp();
+  const { menuOpen, setMenuOpen } = app;
+  const due = backupDue(app.ledger, app.lastBackupAt);
+  const age = backupAgeDays(app.lastBackupAt);
+  const explain = () =>
+    app.toast(
+      age == null
+        ? "খাতা শুধু এই ডিভাইসে আছে — এখনো কোনো ব্যাকআপ ফাইল নেওয়া হয়নি"
+        : `খাতা শুধু এই ডিভাইসে আছে · শেষ ব্যাকআপ ${age === 0 ? "আজ" : `${formatNumber(age)} দিন আগে`}`,
+      { action: { label: "ব্যাকআপ নিন", run: () => { app.exportBackup(); app.toast("ব্যাকআপ ফাইল নামানো হয়েছে — ফোনের বাইরেও একটি কপি রাখুন", { tone: "success" }); } } },
+    );
+  return (
+    <header className="no-print paper sticky top-0 z-30 flex h-[calc(56px+var(--top))] items-center justify-between gap-2 px-3 pt-[var(--top)] after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-line lg:hidden">
+      <button
+        type="button" onClick={() => setMenuOpen(true)} aria-controls="sidebar" aria-expanded={menuOpen} aria-label="সাইডবার খুলুন"
+        className="press grid h-11 w-11 place-items-center rounded-[10px] text-primary hover:bg-surface2 aria-expanded:bg-surface2"
+      >
+        <Icon name="ellipsis" size={26} strokeWidth={3} />
+      </button>
+      <Link to="/" aria-label="হিসাব — হোমে যান" className="flex items-center gap-2">
+        <Logo size={27} />
+        <Wordmark className="pt-1 text-[33px]" />
+      </Link>
+      <button
+        type="button" onClick={explain} aria-label={due ? "ডেটা শুধু এই ডিভাইসে — ব্যাকআপ নেওয়ার সময় হয়েছে" : "ডেটা শুধু এই ডিভাইসে সংরক্ষিত"}
+        className="press relative grid h-11 w-11 place-items-center rounded-[10px] text-muted hover:bg-surface2"
+      >
+        <Icon name="device" size={21} />
+        {due && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-[var(--paper)]" aria-hidden="true" />}
+      </button>
+    </header>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Dock (phones): three places, the page's ＋, and মুনশি under the thumb */
+/* ------------------------------------------------------------------ */
+function Dock() {
+  const { pathname } = useLocation();
+  const dueCount = useDueCount();
+  const add = useContextAdd();
+  const tab = (href: string, label: string, icon: string, badge = 0) => {
+    const active = isActive(pathname, href);
+    return (
+      <Link
+        to={href} aria-current={active ? "page" : undefined}
+        className={cx("press relative flex h-[58px] flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold", active ? "text-primary" : "text-muted")}
+      >
+        <span className={cx("absolute top-0 h-[2.5px] w-7 rounded-b-full bg-primary transition-transform duration-300", active ? "scale-x-100" : "scale-x-0")} aria-hidden="true" />
+        <Icon name={icon} size={22} strokeWidth={active ? 2.2 : 1.8} />
+        {label}
+        {badge > 0 && (
+          <span className="num absolute left-[calc(50%+6px)] top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-rose px-1 text-[10.5px] font-semibold leading-none text-paper">{formatNumber(badge)}</span>
+        )}
+      </Link>
+    );
+  };
+  return (
+    <nav aria-label="নিচের মেনু" className="dock no-print fixed inset-x-0 bottom-0 z-40 pb-[var(--bottom)] lg:hidden">
+      <div className="mx-auto grid max-w-[520px] grid-cols-5 items-center px-1">
+        {tab("/", "হোম", "home")}
+        {tab("/transactions", "লেনদেন", "list")}
+        <button type="button" onClick={add.run} aria-label={add.label} className="group flex h-[58px] flex-col items-center justify-end gap-0.5 pb-[5px] text-[11px] font-semibold text-primary">
+          <span className="-mt-6 grid h-[52px] w-[52px] place-items-center rounded-full bg-primary text-onprimary shadow-[inset_0_1px_0_rgba(255,255,255,.2),0_10px_18px_-8px_var(--primary)] ring-[5px] ring-[var(--surface)] transition-transform duration-200 group-active:scale-90">
+            <Icon name="plus" size={26} strokeWidth={2.4} />
+          </span>
+          <span className="max-w-full truncate px-0.5 leading-tight" aria-hidden="true">{add.label}</span>
+        </button>
+        {tab("/dues", "বাকি", "receipt", dueCount)}
+        <MunshiSeal variant="dock" />
+      </div>
+    </nav>
   );
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { ready, setMenuOpen, openSheet, openAssistant, assistantOpen, sheet } = useApp();
-  const path = usePathname();
-  const router = useRouter();
+  const app = useApp();
+  const { ready, setMenuOpen, openSheet, openAssistant, assistantOpen, sheet, menuOpen, toast } = app;
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const navType = useNavigationType();
+  const add = useContextAdd();
+  useOffline(toast);
 
-  useEffect(() => setMenuOpen(false), [path, setMenuOpen]);
+  useEffect(() => setMenuOpen(false), [pathname, setMenuOpen]);
 
-  // launcher shortcut (manifest) → /transactions?new=1 opens the quick-add sheet
+  // a new page starts at its top; Back returns to where the reader was
+  useEffect(() => {
+    if (navType !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navType]);
+
+  // home-screen shortcuts: ?new=1 opens the entry form, ?munshi=1 opens the assistant
   useEffect(() => {
     if (!ready) return;
-    if (new URLSearchParams(window.location.search).get("new") === "1") {
-      openSheet({ type: "entry" });
-      router.replace(path);
-    }
-  }, [ready, openSheet, router, path]);
+    const q = new URLSearchParams(search);
+    const isNew = q.get("new") === "1";
+    const isMunshi = q.get("munshi") === "1";
+    if (!isNew && !isMunshi) return;
+    if (isNew) openSheet({ type: "entry" });
+    else openAssistant();
+    navigate(pathname, { replace: true });
+  }, [ready, search, pathname, openSheet, openAssistant, navigate]);
 
-  // keyboard: N = new entry, A = assistant (desktop quick actions)
+  // keyboard: N = the page's "new", A = মুনশি
+  const addRef = useRef(add.run);
+  useEffect(() => { addRef.current = add.run; });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (el.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (assistantOpen || sheet) return;
+      if (assistantOpen || sheet || menuOpen) return;
       const k = e.key.toLowerCase();
-      if (k === "n") { e.preventDefault(); openSheet({ type: "entry" }); }
+      if (k === "n") { e.preventDefault(); addRef.current(); }
       else if (k === "a") { e.preventDefault(); openAssistant(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSheet, openAssistant, assistantOpen, sheet]);
-
-  // One contextual add-button per page. "entry" pages already have the sidebar's button on desktop.
-  const fab = (() => {
-    if (path === "/" || path.startsWith("/transactions")) return { label: "নতুন হিসাব", entry: true, run: () => openSheet({ type: "entry" }) };
-    if (path.startsWith("/dues")) return { label: "নতুন বাকি", entry: false, run: () => openSheet({ type: "entry", direction: "payable" }) };
-    if (path.startsWith("/wallets")) return { label: "নতুন ওয়ালেট", entry: false, run: () => openSheet({ type: "wallet" }) };
-    if (path.startsWith("/shopping")) return { label: "নতুন আইটেম", entry: false, run: () => openSheet({ type: "todo" }) };
-    if (path.startsWith("/categories")) return { label: "নতুন ক্যাটাগরি", entry: false, run: () => openSheet({ type: "category" }) };
-    return null;
-  })();
+  }, [openAssistant, assistantOpen, sheet, menuOpen]);
 
   return (
-    <div className="min-h-dvh">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-onprimary">
-        মূল অংশে যান
-      </a>
+    <>
+      <div className="desk no-print" aria-hidden="true" />
+      <div className="paper sheet-on-desk relative z-[1] mx-auto flex min-h-dvh w-full lg:max-w-[1100px]">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-[10px] focus:bg-primary focus:px-4 focus:py-2 focus:text-onprimary">
+          মূল অংশে যান
+        </a>
 
-      {/* desktop sidebar */}
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[272px] flex-col border-r border-line bg-paper px-4 pb-5 pt-6 lg:flex">
-        <div className="px-2"><Brand /></div>
+        <aside className="side no-print sticky top-0 hidden h-dvh w-[286px] shrink-0 flex-col overflow-y-auto border-r border-line pb-3 pt-5 lg:flex">
+          <SideContent />
+        </aside>
 
-        <div className="mt-6 grid gap-2">
-          <button
-            type="button"
-            onClick={() => openSheet({ type: "entry" })}
-            className="flex h-12 items-center gap-2.5 rounded-[14px] bg-primary px-4 text-[15.5px] font-bold text-onprimary shadow-[0_10px_20px_-12px_var(--primary)] transition hover:brightness-110 active:scale-[0.98]"
-          >
-            <Icon name="plus" size={20} strokeWidth={2.3} />
-            <span className="flex-1 text-left">নতুন হিসাব</span>
-            <kbd className="rounded-md bg-white/15 px-1.5 text-[11.5px] font-semibold">N</kbd>
-          </button>
-          <button
-            type="button"
-            onClick={() => openAssistant()}
-            className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-surface px-4 text-[15.5px] font-semibold transition hover:bg-surface2 active:scale-[0.98]"
-          >
-            <span className="assistant-orb grid h-7 w-7 place-items-center rounded-full text-onprimary"><Icon name="sparkle" size={15} /></span>
-            <span className="flex-1 text-left">সহকারীকে বলুন</span>
-            <kbd className="rounded-md border border-line px-1.5 text-[11.5px] font-semibold text-muted">A</kbd>
-          </button>
-        </div>
-
-        <div className="mt-7 flex-1 overflow-y-auto pr-1"><SideNav /></div>
-
-        <div className="mt-3 space-y-2 border-t border-line pt-3">
-          <Link
-            href="/settings"
-            aria-current={isActive(path, "/settings") ? "page" : undefined}
-            className={cx("flex h-11 items-center gap-3 rounded-[12px] px-3 text-[15.5px] font-semibold transition-colors", isActive(path, "/settings") ? "bg-primarysoft text-primary" : "text-ink/75 hover:bg-surface2")}
-          >
-            <Icon name="settings" size={20} /> সেটিংস
-          </Link>
-          <div className="px-1"><SyncBadge /></div>
-        </div>
-      </aside>
-
-      {/* mobile top bar */}
-      <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line/70 bg-paper/90 px-4 backdrop-blur-md lg:hidden">
-        <Brand />
-        <div className="flex items-center gap-1.5">
-          <SyncBadge compact />
-          <Link
-            href="/settings"
-            aria-label="সেটিংস"
-            className={cx("grid h-10 w-10 place-items-center rounded-full transition", isActive(path, "/settings") ? "bg-primarysoft text-primary" : "text-muted hover:bg-surface2")}
-          >
-            <Icon name="settings" size={21} />
-          </Link>
-        </div>
-      </header>
-
-      <main id="main" className="lg:pl-[272px]">
-        <div className="mx-auto w-full max-w-[760px] px-4 pb-44 pt-5 sm:px-6 lg:pb-36 lg:pt-10">
-          {ready ? <div key={path} className="anim-rise">{children}</div> : (
-            <div className="space-y-4" aria-busy="true" aria-label="লোড হচ্ছে">
-              <Skeleton className="h-10 w-48" />
-              <Skeleton className="h-52" />
-              <div className="grid grid-cols-2 gap-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
-              <Skeleton className="h-24" />
+        <div className="min-w-0 flex-1">
+          <Masthead />
+          <main id="main" tabIndex={-1} className="outline-none">
+            <div className="mx-auto w-full max-w-[720px] px-4 pb-[calc(7rem+var(--bottom))] pt-4 sm:px-6 lg:px-9 lg:pb-28 lg:pt-9">
+              {ready ? <div key={pathname} className="anim-rise">{children}</div> : (
+                <div className="space-y-4" aria-busy="true" aria-label="খাতা খোলা হচ্ছে">
+                  <Skeleton className="h-44" />
+                  <Skeleton className="h-40" />
+                  <div className="grid grid-cols-2 gap-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+                  <Skeleton className="h-20" />
+                </div>
+              )}
             </div>
-          )}
+          </main>
         </div>
-      </main>
-
-      {ready && fab && (
-        <button
-          type="button"
-          onClick={fab.run}
-          className={cx(
-            "no-print anim-pop fixed bottom-[calc(6.4rem+env(safe-area-inset-bottom))] right-4 z-40 inline-flex h-12 items-center gap-2 rounded-[16px] bg-primary px-4 text-[15px] font-bold text-onprimary shadow-[0_12px_24px_-10px_var(--primary)] transition hover:brightness-110 active:scale-95 sm:right-8 lg:bottom-8 lg:h-14 lg:px-5 lg:text-[16px]",
-            fab.entry && "lg:hidden",
-          )}
-        >
-          <Icon name="plus" size={21} strokeWidth={2.3} />
-          {fab.label}
-        </button>
-      )}
+      </div>
 
       {ready && <Dock />}
-      {ready && <MoreSheet />}
-      {ready && <Sheets onNavigate={(href) => router.push(href)} />}
-      {ready && <AssistantHost />}
+      {ready && <MunshiSeal variant="float" />}
+      {ready && <Drawer />}
+      {ready && <Sheets />}
+      {ready && <MunshiHost />}
       <ConfirmDialog />
       <Toasts />
-    </div>
+    </>
   );
 }

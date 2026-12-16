@@ -1,12 +1,10 @@
-import type { SVGProps } from "react";
+import { useId, type SVGProps } from "react";
 
 /** Hand-picked 24px stroke icons (Lucide-style geometry). Kept inline: zero requests, themeable via currentColor. */
 const P: Record<string, string> = {
   menu: "M4 6h16M4 12h16M4 18h10",
   close: "M18 6 6 18M6 6l12 12",
   send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
-  mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3",
-  stop: "M7 7h10v10H7z",
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM14 14h6v6h-6zM4 14h6v6H4z",
   "arrow-up": "M12 19V5M5 12l7-7 7 7",
   "wand": "M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5",
@@ -53,8 +51,6 @@ const P: Record<string, string> = {
   upload: "M12 15V3M7 8l5-5 5 5M4 21h16",
   moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
   sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
-  cloud: "M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 0 1 0 9z",
-  "cloud-off": "M22 22 2 2M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2M19.7 14.7A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 9.1 5",
   list: "M9 6h12M9 12h12M9 18h12M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2",
   tag: "M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01",
   target: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
@@ -73,11 +69,17 @@ const P: Record<string, string> = {
   graduation: "M22 10 12 5 2 10l10 5zM6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 10v6",
   info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01",
   alert: "M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
-  copy: "M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
-  key: "M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zM11.4 11.6 15.5 7.5m0 0 3 3L22 7l-3-3",
   refresh: "M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M3 21v-5h5",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
-  rupee: "M6 4h12M6 9h12M6 4c5 0 8 1 8 5s-3 5-8 5l7 7",
+  copy: "M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
+  ellipsis: "M5 12h.01M12 12h.01M19 12h.01",
+  pen: "M12 19l7-7 3 3-7 7zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18zM2 2l7.6 7.6M11 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
+  device: "M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01",
+  "wifi-off": "M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.7M12 20h.01",
+  notebook: "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6zM6 2v20M2 6h4M2 10h4M2 14h4M2 18h4M10 7h6M10 11h6",
+  coins: "M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM18.1 10.4A6 6 0 1 1 10.3 18M7 6h1v4M16.7 13.9l.7.7-2.8 2.8",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
 };
 
 export function Icon({ name, size = 22, className, strokeWidth = 1.8, ...rest }: { name: string; size?: number; strokeWidth?: number } & Omit<SVGProps<SVGSVGElement>, "name">) {
@@ -107,15 +109,28 @@ export const CATEGORY_ICONS = [
   "scissors", "wrench", "bag", "piggy", "paw", "tag", "wallet", "shield", "target", "sparkle",
 ];
 
+/** ৳ — the taka sign, drawn from Noto Serif Bengali so it never depends on a system font. */
+const TAKA = "M295 12Q256 12 223.0 29.5Q190 47 170.0 78.0Q150 109 150 150V673L184 669Q183 655 177.0 641.5Q171 628 158.5 620.0Q146 612 124 612Q94 612 74.0 632.0Q54 652 54 684Q54 717 75.0 738.5Q96 760 133 760Q178 760 202.0 730.5Q226 701 226 650V151Q226 126 241.0 112.0Q256 98 280 98Q312 98 343.5 122.5Q375 147 397.0 191.5Q419 236 421 296L463 263Q451 250 438.0 242.0Q425 234 404 234Q362 234 339.5 258.5Q317 283 317 323Q317 360 342.5 387.5Q368 415 415 415Q446 415 471.5 401.5Q497 388 513.0 358.5Q529 329 529 282Q529 232 511.0 184.0Q493 136 460.0 97.0Q427 58 385.0 35.0Q343 12 295 12ZM68 470 30 533H515L550 470Z";
+
+/** App mark: a green bound account book with a foil ৳ and a red ribbon — the sibling of দিনলিপি's brown diary. */
 export function Logo({ size = 40 }: { size?: number }) {
+  // unique gradient ids: a copy inside a hidden layout must never be the one another copy points at
+  const id = useId();
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#145443" />
-      <path d="M12 14.5c4-1.6 8.5-1.4 12 1.2 3.5-2.6 8-2.8 12-1.2v20c-4-1.6-8.5-1.4-12 1.2-3.5-2.6-8-2.8-12-1.2z" fill="#F7F8F3" />
-      <path d="M24 15.7v20" stroke="#145443" strokeWidth="1.6" />
-      <path d="M16.5 22.5h4.2m-4.2 3.2h4.2m-4.2 3.2h3" stroke="#145443" strokeWidth="1.5" strokeLinecap="round" opacity=".55" />
-      <text x="30" y="29.5" textAnchor="middle" fontSize="11" fontWeight="700" fill="#145443" fontFamily="sans-serif">৳</text>
-      <circle cx="36.5" cy="11.5" r="4.2" fill="#C99B48" />
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id={`${id}c`} x2=".45" y2="1"><stop stopColor="#2f6a52" /><stop offset="1" stopColor="#0e2f24" /></linearGradient>
+        <linearGradient id={`${id}f`} x2=".2" y2="1"><stop stopColor="#fff4ce" /><stop offset="1" stopColor="#d9a651" /></linearGradient>
+      </defs>
+      <rect width="100" height="100" rx="21" fill={`url(#${id}c)`} />
+      <rect x="7" y="7" width="86" height="86" rx="15" fill="none" stroke="#e3c27c" strokeWidth="1.4" strokeDasharray="4 3" opacity=".9" />
+      <path d="M71 0h12v25l-6-4.600-6 4.600z" fill="#a8301f" />
+      <g transform="translate(31.200 79.500) scale(.071 -.071)" fill={`url(#${id}f)`}><path d={TAKA} /></g>
     </svg>
   );
+}
+
+/** Wordmark set in the family's calligraphic hand. */
+export function Wordmark({ className }: { className?: string }) {
+  return <span className={`hand leading-none text-primary ${className ?? ""}`}>হিসাব</span>;
 }

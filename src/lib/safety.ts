@@ -1,6 +1,6 @@
 /**
  * Safety snapshots: before any operation that can discard the ledger on this device
- * (restore/replace, reset, connecting another sync key, an unreadable stored ledger) the
+ * (restore/replace, reset, an unreadable stored ledger) the
  * previous raw JSON is parked in localStorage so the user can always get it back.
  */
 const KEY = "hishab:safety";

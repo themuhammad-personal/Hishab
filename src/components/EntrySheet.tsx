@@ -1,5 +1,3 @@
-"use client";
-
 import { useMemo, useState } from "react";
 import { UNITS } from "@/lib/defaults";
 import { budgetState, monthSummary } from "@/lib/accounting";
@@ -131,7 +129,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
       }
     >
       <form onSubmit={(ev) => { ev.preventDefault(); submit(); }} className="space-y-5">
-        {errors.form && <p role="alert" className="rounded-xl bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{errors.form}</p>}
+        {errors.form && <p role="alert" className="rounded-[10px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{errors.form}</p>}
 
         {!editing && !todo && (
           <Segmented
@@ -143,7 +141,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
 
         <Field label={useCalc ? "মোট পরিমাণ (হিসাব করা)" : "পরিমাণ"} error={errors.amount}>
           {useCalc ? (
-            <div className="num flex h-14 items-center rounded-[14px] border border-line bg-surface2 px-4 text-[24px] font-bold">
+            <div className="num flex h-14 items-center rounded-[10px] border border-line bg-surface2 px-4 text-[24px] font-bold">
               {amount ? formatMoney(amount) : "—"}
             </div>
           ) : (
@@ -168,7 +166,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
         </button>
 
         {useCalc && (
-          <div className="anim-rise grid grid-cols-[1fr_1fr] gap-3 rounded-[18px] border border-line bg-surface p-3">
+          <div className="anim-rise grid grid-cols-[1fr_1fr] gap-3 rounded-[12px] border border-line bg-surface p-3">
             <Field label="পরিমাণ">
               <TextInput inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="২.৫" className="num" />
             </Field>
@@ -210,7 +208,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
         </Field>
 
         {!editing && (
-          <div className="space-y-3 rounded-[20px] border border-line bg-surface p-4">
+          <div className="space-y-3 rounded-[10px] border border-line bg-surface p-4">
             <p className="text-[13px] font-semibold text-muted">{incomeWord ? "টাকা কি পেয়েছেন?" : "টাকা কি দিয়েছেন?"}</p>
             <Segmented
               value={mode}
@@ -234,7 +232,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
               </Field>
             )}
             {amount && amount > 0 ? (
-              <p className="rounded-xl bg-surface2 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-muted">
+              <p className="rounded-[10px] bg-surface2 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-muted">
                 {remaining > 0
                   ? <>বাকি থাকবে <b className="num text-rose">{formatMoney(remaining)}</b> — মাসের {incomeWord ? "আয়ে" : "খরচে"} ধরা হবে, ওয়ালেট বদলাবে শুধু <b className="num text-ink">{formatMoney(paid)}</b>।</>
                   : <>ওয়ালেট {incomeWord ? "বাড়বে" : "কমবে"} <b className="num text-ink">{formatMoney(amount)}</b>।</>}
@@ -244,7 +242,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
         )}
 
         {editing && paidSoFar > 0 && (
-          <p className="rounded-xl bg-surface2 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-muted">
+          <p className="rounded-[10px] bg-surface2 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-muted">
             এই লেনদেনে <b className="num text-ink">{formatMoney(paidSoFar)}</b> পরিশোধ হয়েছে। পরিশোধ বদলাতে বাকির খাতা ব্যবহার করুন; পরিমাণ এর নিচে নামানো যাবে না।
           </p>
         )}
