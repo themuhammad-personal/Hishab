@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PageHeader } from "@/components/Common";
 import { Icon } from "@/components/Icon";
 import { Button, Card, Field, SectionTitle, Segmented, TextInput } from "@/components/ui";
@@ -43,9 +43,16 @@ export default function SettingsPage() {
 
   const counts = ledgerCounts(ledger);
   const install = useInstallState();
-  const [snaps, setSnaps] = useState<Snapshot[]>([]);
-  // read after mount (localStorage) and again whenever the ledger changes (a replace creates a snapshot)
-  useEffect(() => setSnaps(listSnapshots()), [ledger]);
+  // Snapshots live in localStorage: read them only after mount (server render has
+  // none), and re-read whenever the ledger changes (a replace creates a snapshot)
+  // or one is removed below.
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const [snapTick, setSnapTick] = useState(0);
+  const snaps = useMemo<Snapshot[]>(
+    () => (mounted ? listSnapshots() : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ledger/snapTick are refresh triggers, not inputs
+    [mounted, ledger, snapTick],
+  );
   const when = (t: number) => new Date(t).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" });
   const restoreSnap = (s: Snapshot) => {
     let parsed: unknown = null;
@@ -181,7 +188,7 @@ export default function SettingsPage() {
                 </div>
                 <Button size="sm" variant="soft" icon="download" onClick={() => downloadText(`hishab-safety-${new Date(s.at).toISOString().slice(0, 10)}.json`, "application/json", s.raw)}>ডাউনলোড</Button>
                 <Button size="sm" variant="outline" onClick={() => restoreSnap(s)}>ফিরিয়ে আনুন</Button>
-                <Button size="sm" variant="ghost" onClick={() => { removeSnapshot(s.at); setSnaps(listSnapshots()); }}>মুছুন</Button>
+                <Button size="sm" variant="ghost" onClick={() => { removeSnapshot(s.at); setSnapTick((t) => t + 1); }}>মুছুন</Button>
               </div>
             ))}
           </Card>

@@ -30,6 +30,9 @@ export default function AssistantPage() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as Msg[];
       if (saved.length) {
+        // Mount-time hydration from sessionStorage: reading it during render would
+        // mismatch the server-rendered empty chat, so state is set in this effect.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setMsgs(saved);
         seq.current = Math.max(...saved.map((m) => m.id)) + 1;
       }

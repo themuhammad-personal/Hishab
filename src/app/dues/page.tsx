@@ -19,17 +19,15 @@ export default function DuesPage() {
   const items = useMemo(() => dueItems(derived), [derived]);
   const totals = openDueTotals(items);
 
-  const list = useMemo(() => {
-    return items
-      .filter((i) => (tab === "all" ? true : i.direction === tab))
-      .filter((i) => (settled ? i.remaining === 0 : i.remaining > 0))
-      .sort((a, b) => {
-        if (settled) return b.tx.date.localeCompare(a.tx.date);
-        const ad = a.tx.dueDate ?? "9999-12-31";
-        const bd = b.tx.dueDate ?? "9999-12-31";
-        return ad.localeCompare(bd) || b.tx.createdAt - a.tx.createdAt;
-      });
-  }, [items, tab, settled]);
+  const list = items
+    .filter((i) => (tab === "all" ? true : i.direction === tab))
+    .filter((i) => (settled ? i.remaining === 0 : i.remaining > 0))
+    .sort((a, b) => {
+      if (settled) return b.tx.date.localeCompare(a.tx.date);
+      const ad = a.tx.dueDate ?? "9999-12-31";
+      const bd = b.tx.dueDate ?? "9999-12-31";
+      return ad.localeCompare(bd) || b.tx.createdAt - a.tx.createdAt;
+    });
 
   const settledCount = items.filter((i) => i.remaining === 0).length;
 

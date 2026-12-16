@@ -14,24 +14,23 @@ export interface Slice {
 export function Donut({ slices, total, label }: { slices: Slice[]; total: number; label: string }) {
   const r = 70;
   const c = 2 * Math.PI * r;
-  let acc = 0;
+  const lens = slices.map((s) => (total > 0 ? (s.value / total) * c : 0));
+  const offsets = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
   return (
     <svg viewBox="0 0 200 200" className="mx-auto w-full max-w-[220px]" role="img" aria-label={`${label}: ${formatMoney(total)}`}>
       <circle cx="100" cy="100" r={r} fill="none" stroke="var(--surface2)" strokeWidth="26" />
       <g transform="rotate(-90 100 100)">
-        {slices.map((s) => {
-          const len = total > 0 ? (s.value / total) * c : 0;
+        {slices.map((s, i) => {
+          const len = lens[i];
           const gap = slices.length > 1 ? Math.min(2.2, len * 0.2) : 0;
-          const el = (
+          return (
             <circle
               key={s.label}
               cx="100" cy="100" r={r} fill="none" stroke={s.color} strokeWidth="26"
               strokeDasharray={`${Math.max(len - gap, 0)} ${c - Math.max(len - gap, 0)}`}
-              strokeDashoffset={-acc}
+              strokeDashoffset={-offsets[i]}
             />
           );
-          acc += len;
-          return el;
         })}
       </g>
       <text x="100" y="94" textAnchor="middle" fontSize="11" fill="var(--muted)">{label}</text>

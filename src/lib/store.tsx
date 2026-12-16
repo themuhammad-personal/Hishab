@@ -157,7 +157,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /* ---------------- sync ---------------- */
-  const push = useCallback(async () => {
+  const push = useCallback(async function push() {
     const id = idRef.current;
     if (!id || pushing.current) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {

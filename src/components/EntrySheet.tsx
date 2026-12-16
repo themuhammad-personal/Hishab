@@ -45,10 +45,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
   const [note, setNote] = useState(editing?.note ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const cats = useMemo(
-    () => ledger.categories.filter((c) => c.kind === kind && (!c.archived || c.id === editing?.categoryId)),
-    [ledger.categories, kind, editing?.categoryId],
-  );
+  const cats = ledger.categories.filter((c) => c.kind === kind && (!c.archived || c.id === editing?.categoryId));
   const effectiveCat = cats.some((c) => c.id === categoryId) ? categoryId : null;
 
   const calc = useMemo(() => {
