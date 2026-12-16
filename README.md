@@ -32,5 +32,6 @@ npm run typecheck
 | `src/lib/backup.ts` | যাচাই, import, merge (tombstone, last-writer-wins) |
 | `src/lib/store.tsx` | অবস্থা, localStorage, সিঙ্ক, undo |
 | `src/lib/safety.ts` | ধ্বংসাত্মক কাজের আগে নিরাপত্তা কপি |
-| `src/lib/assistant.ts` | অফলাইন বাংলা সহকারী (whole-word, অস্পষ্টে প্রশ্ন) |
+| `src/lib/assistant.ts` | অফলাইন বাংলা সহকারী: সব কাজের খসড়া, অস্পষ্টে প্রশ্ন |
+| `src/lib/intent-model.ts` + `intent-model.json` | ফোনেই চলা ছোট্ট intent মডেল (char n-gram, ~২৭৭ KB, বাংলা/Banglish) |
 | `public/sw.js` | অফলাইন ক্যাশ ও আপডেট (build-id সহ) |

@@ -1,30 +1,48 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/Common";
 import { Icon } from "@/components/Icon";
 import { Button, cx } from "@/components/ui";
 import { parseAssistant, type Draft } from "@/lib/assistant";
-import { useApp } from "@/lib/store";
+import { learnExample, type Intent } from "@/lib/intent-model";
+import { useApp, type Result } from "@/lib/store";
+
+interface DraftState {
+  draft: Draft;
+  state: "open" | "done" | "cancelled";
+}
 
 interface Msg {
   id: number;
   from: "user" | "bot";
   text: string;
-  draft?: Draft;
-  state?: "open" | "done" | "cancelled";
+  drafts?: DraftState[];
   suggest?: string[];
+  intent?: Intent;
+  userText?: string;
 }
 
-const KEY = "hishab:assistant";
-const EXAMPLES = ["আজ বাজারে ৫০০ টাকা খরচ", "গতকাল বিকাশে ১২০ টাকা রিকশা ভাড়া", "বেতন পেলাম ৩৫০০০ টাকা", "মুদি দোকানে ৮০০ টাকা বাকি"];
+const KEY = "hishab:assistant:v2";
+const EXAMPLES = [
+  "আজ বাজারে ৫০০ টাকা খরচ",
+  "বেতন পেলাম ৩৫০০০ টাকা",
+  "মুদি দোকানে ৮০০ টাকা বাকি",
+  "বিকাশে কত টাকা আছে",
+  "ব্যাংক থেকে বিকাশে ৫০০০ টাকা পাঠাও",
+  "এই মাসে কত খরচ হলো",
+];
 
 export default function AssistantPage() {
   const app = useApp();
+  const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const seq = useRef(1);
+  const lastTxId = useRef<string | null>(null);
+  const pendingRef = useRef<string | null>(null); // slot-filling: awaiting just an amount
 
   useEffect(() => {
     try {
@@ -44,40 +62,107 @@ export default function AssistantPage() {
   }, [msgs]);
 
   const send = (text: string) => {
-    const t = text.trim();
+    let t = text.trim();
     if (!t) return;
-    const reply = parseAssistant(t, app.ledger, app.derived);
+    // Slot-filling follow-up: previous turn asked "পরিমাণটা কত?" and the user
+    // answered with just a number — combine with the original command.
+    if (pendingRef.current && /^[০-৯0-9][০-৯0-9,.]*\s*(টাকা|taka|tk|হাজার|লাখ)?$/i.test(t)) {
+      t = `${pendingRef.current} ${t} টাকা`;
+      pendingRef.current = null;
+    }
+    const reply = parseAssistant(t, app.ledger, app.derived, undefined, { lastTxId: lastTxId.current });
+    pendingRef.current = reply.text.startsWith("পরিমাণটা কত") ? t : null;
+    const drafts = reply.drafts ?? (reply.draft ? [reply.draft] : []);
     setMsgs((m) => [
       ...m,
       { id: seq.current++, from: "user", text: t },
-      { id: seq.current++, from: "bot", text: reply.text, draft: reply.draft, state: reply.draft ? "open" : undefined, suggest: reply.suggest },
+      {
+        id: seq.current++, from: "bot", text: reply.text, suggest: reply.suggest,
+        intent: reply.intent, userText: t,
+        drafts: drafts.length ? drafts.map((draft) => ({ draft, state: "open" as const })) : undefined,
+      },
     ]);
     setInput("");
   };
 
-  const settle = (id: number, state: "done" | "cancelled") => setMsgs((m) => m.map((x) => (x.id === id ? { ...x, state } : x)));
+  const settle = (msgId: number, draftId: string, state: "done" | "cancelled") =>
+    setMsgs((m) => m.map((x) => x.id === msgId
+      ? { ...x, drafts: x.drafts?.map((ds) => (ds.draft.id === draftId ? { ...ds, state } : ds)) }
+      : x));
 
-  const confirm = (msg: Msg) => {
-    const d = msg.draft;
-    if (!d || msg.state !== "open") return; // a draft can only be consumed once
-    settle(msg.id, "done");
-    if (d.type === "add") {
-      const r = app.addTransaction({ kind: d.kind, title: d.title, amount: d.amount, categoryId: d.categoryId, walletId: d.walletId, date: d.date, paidAmount: d.paid ? d.amount : 0 });
-      app.toast(r.ok ? "খাতায় যোগ হয়েছে" : r.error, { tone: r.ok ? "success" : "error" });
-    } else if (d.type === "pay") {
-      const r = app.addPayment({ txId: d.txId, walletId: d.walletId, amount: d.amount, date: d.date });
-      app.toast(r.ok ? "পরিশোধ যোগ হয়েছে" : r.error, { tone: r.ok ? "success" : "error" });
-    } else {
-      app.deleteTransaction(d.txId);
+  const execute = (d: Draft): Result => {
+    switch (d.type) {
+      case "add": {
+        const r = app.addTransaction({
+          kind: d.kind, title: d.title, amount: d.amount, categoryId: d.categoryId,
+          walletId: d.walletId, date: d.date, paidAmount: d.paid ? d.amount : 0, party: d.party ?? null,
+        });
+        if (r.ok && r.id) lastTxId.current = r.id;
+        return r;
+      }
+      case "pay": {
+        const r = app.addPayment({ txId: d.txId, walletId: d.walletId, amount: d.amount, date: d.date });
+        if (r.ok) lastTxId.current = d.txId;
+        return r;
+      }
+      case "delete":
+        app.deleteTransaction(d.txId); // store toast carries Undo
+        return { ok: true };
+      case "edit": {
+        const r = app.updateTransaction(d.txId, d.patch);
+        if (r.ok) lastTxId.current = d.txId;
+        return r;
+      }
+      case "transfer":
+        return app.addTransfer({ fromWalletId: d.fromWalletId, toWalletId: d.toWalletId, amount: d.amount, date: d.date });
+      case "budget":
+        if (d.categoryId) app.setCategoryBudget(d.monthKey, d.categoryId, d.limit);
+        else app.setBudget(d.monthKey, d.limit);
+        return { ok: true };
+      case "todo-add":
+        return app.saveTodo({ title: d.title, categoryId: d.categoryId, estimate: d.estimate, priority: "normal" });
+      case "todo-toggle":
+        app.toggleTodo(d.todoId);
+        return { ok: true };
+      case "todo-delete":
+        app.deleteTodo(d.todoId);
+        return { ok: true };
+      case "wallet-save":
+        return app.saveWallet({ id: d.walletId, name: d.name, type: d.walletType, openingPoisha: d.openingPoisha, color: d.color });
+      case "wallet-archive":
+        return app.setWalletArchived(d.walletId, d.archived);
+      case "category-save":
+        return app.saveCategory({ id: d.categoryId, name: d.name, kind: d.kind, color: d.color, icon: d.icon });
+      case "category-archive":
+        return app.setCategoryArchived(d.categoryId, d.archived);
+      case "settings":
+        app.setSettings(d.patch);
+        return { ok: true };
+      case "navigate":
+        router.push(d.path);
+        return { ok: true };
     }
   };
+
+  const confirm = (msg: Msg, ds: DraftState) => {
+    if (ds.state !== "open") return; // a draft can only be consumed once
+    const r = execute(ds.draft);
+    // Confirmed = correct understanding. Teach the on-device model this phrasing.
+    if (r.ok && msg.intent && msg.userText) learnExample(msg.userText, msg.intent);
+    settle(msg.id, ds.draft.id, r.ok ? "done" : "cancelled");
+    if (ds.draft.type !== "delete") {
+      app.toast(r.ok ? "খাতায় প্রয়োগ হয়েছে" : r.error, { tone: r.ok ? "success" : "error" });
+    }
+  };
+
+  const danger = (d: Draft) => d.type === "delete" || d.type === "todo-delete";
 
   return (
     <div className="flex min-h-[calc(100dvh-9rem)] flex-col">
       <PageHeader title="সহকারী" subtitle="লিখে বলুন, আমি খসড়া করে দিই — আপনি নিশ্চিত করলে তবেই খাতায় উঠবে" />
 
       <div className="mb-3 flex items-center gap-2 rounded-2xl bg-primarysoft px-3.5 py-2.5 text-[13px] font-medium text-primary">
-        <Icon name="lock" size={16} /> অফলাইন মোড — আপনার লেখা কোথাও পাঠানো হয় না
+        <Icon name="lock" size={16} /> অফলাইন মোড — ছোট্ট মডেলটা আপনার ফোনেই চলে, লেখা কোথাও পাঠানো হয় না
       </div>
 
       <div className="flex-1 space-y-3" aria-live="polite">
@@ -89,7 +174,10 @@ export default function AssistantPage() {
                 <button key={e} type="button" onClick={() => setInput(e)} className="min-h-11 rounded-[14px] border border-line bg-surface px-3.5 text-left text-[14.5px] hover:bg-surface2">{e}</button>
               ))}
             </div>
-            <p className="mt-4 text-[13px] leading-relaxed text-muted">বাকি শোধ করতে: “রহিম স্টোরে ৫০০ টাকা পরিশোধ বিকাশ থেকে”। মুছতে: “চা ৩০ টাকা মুছুন”। একাধিক সংখ্যা বা অস্পষ্ট নাম হলে আমি আন্দাজ না করে জিজ্ঞেস করব।</p>
+            <p className="mt-4 text-[13px] leading-relaxed text-muted">
+              বাংলা, Banglish দুটোই চলবে। এডিট: “বাজারের হিসাবটা ৫৫০ টাকা করো”। বাকি শোধ: “রহিম স্টোরে ৫০০ টাকা পরিশোধ বিকাশ থেকে”।
+              বাজেট: “এই মাসের বাজেট ৩০০০০ টাকা”। অস্পষ্ট হলে আমি আন্দাজ না করে জিজ্ঞেস করব।
+            </p>
           </div>
         )}
         {msgs.map((m) => (
@@ -101,26 +189,26 @@ export default function AssistantPage() {
                   {m.suggest.map((s) => <button key={s} type="button" onClick={() => send(s)} className="min-h-10 rounded-xl bg-primarysoft px-3 text-[13.5px] font-semibold text-primary">{s}</button>)}
                 </div>
               )}
-              {m.draft && (
-                <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-paper">
+              {m.drafts?.map((ds) => (
+                <div key={ds.draft.id} className="mt-3 overflow-hidden rounded-2xl border border-line bg-paper">
                   <p className="flex items-center gap-2 border-b border-line bg-surface2 px-3.5 py-2 text-[13px] font-bold">
-                    <Icon name={m.draft.type === "delete" ? "trash" : "edit"} size={15} /> {m.draft.summary} · খসড়া
+                    <Icon name={danger(ds.draft) ? "trash" : "edit"} size={15} /> {ds.draft.summary} · খসড়া
                   </p>
                   <dl className="divide-y divide-line/70">
-                    {m.draft.lines.map(([k, v]) => (
+                    {ds.draft.lines.map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-4 px-3.5 py-2 text-[14.5px]"><dt className="text-muted">{k}</dt><dd className="num text-right font-semibold">{v}</dd></div>
                     ))}
                   </dl>
-                  {m.state === "open" ? (
+                  {ds.state === "open" ? (
                     <div className="flex gap-2 p-3">
-                      <Button size="sm" variant="outline" full onClick={() => settle(m.id, "cancelled")}>বাতিল</Button>
-                      <Button size="sm" variant={m.draft.type === "delete" ? "danger" : "primary"} full icon="check" onClick={() => confirm(m)}>নিশ্চিত করুন</Button>
+                      <Button size="sm" variant="outline" full onClick={() => settle(m.id, ds.draft.id, "cancelled")}>বাতিল</Button>
+                      <Button size="sm" variant={danger(ds.draft) ? "danger" : "primary"} full icon="check" onClick={() => confirm(m, ds)}>নিশ্চিত করুন</Button>
                     </div>
                   ) : (
-                    <p className={cx("px-3.5 py-2.5 text-[13.5px] font-semibold", m.state === "done" ? "text-primary" : "text-muted")}>{m.state === "done" ? "✓ খাতায় প্রয়োগ হয়েছে" : "বাতিল করা হয়েছে — কিছু বদলায়নি"}</p>
+                    <p className={cx("px-3.5 py-2.5 text-[13.5px] font-semibold", ds.state === "done" ? "text-primary" : "text-muted")}>{ds.state === "done" ? "✓ খাতায় প্রয়োগ হয়েছে" : "বাতিল করা হয়েছে — কিছু বদলায়নি"}</p>
                   )}
                 </div>
-              )}
+              ))}
             </div>
           </div>
         ))}

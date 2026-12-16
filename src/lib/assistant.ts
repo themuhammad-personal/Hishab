@@ -1,51 +1,96 @@
+/**
+ * Hishab assistant — three layers, fully on-device:
+ *  1. A tiny trained intent classifier (intent-model.ts) understands WHAT
+ *     the user wants, in Bengali / Banglish / English.
+ *  2. Deterministic slot extraction reads amounts, dates, wallets,
+ *     categories and names exactly — money is never guessed by a model.
+ *  3. Safety: every change is a draft with before → after lines; nothing
+ *     applies until the user confirms, and low confidence asks instead.
+ */
 import { uid } from "./defaults";
-import { remainingOf, type Derived } from "./accounting";
-import { addDays, formatDate, todayISO } from "./dates";
+import {
+  categorySpend, dueItems, monthSummary, openDueTotals, remainingOf, totalBalance,
+  type Derived,
+} from "./accounting";
+import { addDays, currentMonthKey, formatDate, monthKeyOf, monthLabel, shiftMonth, todayISO } from "./dates";
 import { formatMoney, normalizeDigits, scaleToPoisha } from "./money";
-import type { Category, Kind, Ledger, Tx, Wallet } from "./types";
+import { classifyIntent, learnedIntent, type Intent } from "./intent-model";
+import type { Category, Kind, Ledger, Settings, Todo, Tx, Wallet, WalletType } from "./types";
 
 export type DraftLine = [label: string, value: string];
 
 export type Draft =
-  | {
-      type: "add"; id: string; kind: Kind; title: string; amount: number; categoryId: string;
-      walletId: string | null; date: string; paid: boolean; summary: string; lines: DraftLine[];
-    }
-  | {
-      type: "pay"; id: string; txId: string; walletId: string; amount: number; date: string;
-      summary: string; lines: DraftLine[];
-    }
-  | { type: "delete"; id: string; txId: string; summary: string; lines: DraftLine[] };
+  | { type: "add"; id: string; kind: Kind; title: string; amount: number; categoryId: string;
+      walletId: string | null; date: string; paid: boolean; party?: string | null;
+      summary: string; lines: DraftLine[] }
+  | { type: "pay"; id: string; txId: string; walletId: string; amount: number; date: string;
+      summary: string; lines: DraftLine[] }
+  | { type: "delete"; id: string; txId: string; summary: string; lines: DraftLine[] }
+  | { type: "edit"; id: string; txId: string;
+      patch: { title?: string; amount?: number; date?: string; categoryId?: string; walletId?: string | null; party?: string | null };
+      summary: string; lines: DraftLine[] }
+  | { type: "transfer"; id: string; fromWalletId: string; toWalletId: string; amount: number; date: string;
+      summary: string; lines: DraftLine[] }
+  | { type: "budget"; id: string; monthKey: string; categoryId: string | null; limit: number;
+      summary: string; lines: DraftLine[] }
+  | { type: "todo-add"; id: string; title: string; categoryId: string; estimate: number | null;
+      summary: string; lines: DraftLine[] }
+  | { type: "todo-toggle"; id: string; todoId: string; done: boolean; summary: string; lines: DraftLine[] }
+  | { type: "todo-delete"; id: string; todoId: string; summary: string; lines: DraftLine[] }
+  | { type: "wallet-save"; id: string; walletId?: string; name: string; walletType: WalletType;
+      openingPoisha: number; color: string; summary: string; lines: DraftLine[] }
+  | { type: "wallet-archive"; id: string; walletId: string; archived: boolean; summary: string; lines: DraftLine[] }
+  | { type: "category-save"; id: string; categoryId?: string; name: string; kind: Kind;
+      color: string; icon: string; summary: string; lines: DraftLine[] }
+  | { type: "category-archive"; id: string; categoryId: string; archived: boolean; summary: string; lines: DraftLine[] }
+  | { type: "settings"; id: string; patch: Partial<Settings>; summary: string; lines: DraftLine[] }
+  | { type: "navigate"; id: string; path: string; summary: string; lines: DraftLine[] };
 
 export interface Reply {
   text: string;
   draft?: Draft;
-  /** Short phrases the user can tap to complete an ambiguous request. */
+  /** Multiple drafts when one message held several commands. */
+  drafts?: Draft[];
   suggest?: string[];
+  /** What the classifier understood — shown for transparency/debugging. */
+  intent?: Intent;
+  confidence?: number;
 }
+
+export interface AssistantContext {
+  /** Last transaction the assistant drafted/applied, for "ওটার পরিমাণ বদলাও". */
+  lastTxId?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Lexicon & token helpers
+// ---------------------------------------------------------------------------
 
 const tokenize = (s: string) => s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
-const PAY_WORDS = new Set(["পরিশোধ", "শোধ", "শোধে", "পেমেন্ট", "paid", "pay", "repay", "পরিশোধিত"]);
-const DELETE_WORDS = new Set(["মুছে", "মুছুন", "মুছো", "মুছ", "delete", "remove", "বাদ"]);
-const INCOME_WORDS = new Set(["আয়", "আয়ের", "income", "বেতন", "salary", "পেলাম", "পেয়েছি", "received", "পাইলাম"]);
-const DUE_WORDS = new Set(["বাকি", "বাকিতে", "due", "unpaid", "ধার", "ধারে"]);
+const PAY_WORDS = new Set(["পরিশোধ", "শোধ", "শোধে", "পেমেন্ট", "paid", "pay", "repay", "পরিশোধিত", "মিটিয়ে", "মেটালাম", "porishodh", "shodh"]);
+const DELETE_WORDS = new Set(["মুছে", "মুছুন", "মুছো", "মুছ", "মুছতে", "delete", "remove", "বাদ", "সরিয়ে", "সরাও", "ফেলে", "muche", "mucho", "bad"]);
+const INCOME_WORDS = new Set(["আয়", "আয়ের", "income", "বেতন", "salary", "মাইনে", "পেলাম", "পেয়েছি", "received", "পাইলাম", "pelam", "peyechi", "uparjon", "ঢুকেছে", "এসেছে"]);
+const DUE_WORDS = new Set(["বাকি", "বাকিতে", "due", "unpaid", "ধার", "ধারে", "হাওলাত", "baki", "dhar", "haolat"]);
 const STOP = new Set([
   "ও", "এবং", "আজ", "আজকে", "গতকাল", "আগামীকাল", "টাকা", "টাকার", "tk", "taka", "খরচ", "খরচের", "করলাম", "করেছি",
   "দিলাম", "দিয়েছি", "কিনলাম", "কিনেছি", "জন্য", "থেকে", "এ", "যোগ", "করুন", "লিখুন", "আয়", "আয়ের", "বাকি", "বাকিতে",
   "yesterday", "today", "tomorrow", "paid", "pay", "delete", "remove", "income", "expense", "হাজার", "লাখ", "লক্ষ", "k",
+  "করো", "কর", "দাও", "দিন", "হলো", "হয়েছে", "আমার", "আমি", "একটা", "একটি", "করে", "korlam", "korechi", "dilam",
+  "kinlam", "kinechi", "khoroch", "aj", "ajke", "gotokal", "theke", "koro", "dao", "amar", "ami", "ekta",
 ]);
 const ALIASES: Record<string, string[]> = {
-  বাজার: ["সবজি", "চাল", "ডাল", "তেল", "বাজারে", "মুদি", "আলু", "পেঁয়াজ"],
-  মাছ: ["মাংস", "মুরগি", "গরু", "ইলিশ", "ডিম"],
-  যাতায়াত: ["রিকশা", "বাস", "সিএনজি", "উবার", "ভাড়া", "পাঠাও", "ট্রেন", "পেট্রোল"],
-  বিল: ["বিদ্যুৎ", "গ্যাস", "পানি", "ওয়াসা", "ভাড়া"],
-  মোবাইল: ["রিচার্জ", "ইন্টারনেট", "ডাটা", "ব্রডব্যান্ড"],
-  স্বাস্থ্য: ["ওষুধ", "ঔষধ", "ডাক্তার", "হাসপাতাল"],
-  শিক্ষা: ["স্কুল", "টিউশন", "কলেজ", "বই", "ফি"],
-  পোশাক: ["জামা", "শার্ট", "প্যান্ট", "শাড়ি", "জুতা"],
-  বিনোদন: ["সিনেমা", "ঘোরাঘুরি", "নাটক"],
-  বেতন: ["স্যালারি"],
+  বাজার: ["সবজি", "চাল", "ডাল", "তেল", "বাজারে", "মুদি", "আলু", "পেঁয়াজ", "bazar", "sobji", "chal", "dal", "tel"],
+  মাছ: ["মাংস", "মুরগি", "গরু", "ইলিশ", "ডিম", "mach", "mangsho", "dim"],
+  যাতায়াত: ["রিকশা", "বাস", "সিএনজি", "উবার", "ভাড়া", "পাঠাও", "ট্রেন", "পেট্রোল", "rickshaw", "bus", "vara", "jatayat"],
+  বিল: ["বিদ্যুৎ", "গ্যাস", "পানি", "ওয়াসা", "bill", "biddut", "gas"],
+  মোবাইল: ["রিচার্জ", "ইন্টারনেট", "ডাটা", "ব্রডব্যান্ড", "recharge", "internet", "mobile"],
+  স্বাস্থ্য: ["ওষুধ", "ঔষধ", "ডাক্তার", "হাসপাতাল", "osud", "oshud", "doctor", "shastho"],
+  শিক্ষা: ["স্কুল", "টিউশন", "কলেজ", "বই", "ফি", "school", "tuition", "boi", "shikkha"],
+  পোশাক: ["জামা", "শার্ট", "প্যান্ট", "শাড়ি", "জুতা", "jama", "shirt", "poshak"],
+  বিনোদন: ["সিনেমা", "ঘোরাঘুরি", "নাটক", "cinema", "binodon"],
+  বেতন: ["স্যালারি", "মাইনে", "salary", "beton", "maine"],
+  খাবার: ["নাস্তা", "চা", "ভাত", "রেস্টুরেন্ট", "khabar", "nasta", "cha"],
 };
 
 const hit = (tok: string, key: string) => tok === key || (key.length >= 3 && tok.startsWith(key));
@@ -63,22 +108,31 @@ function scoreName(textTokens: string[], name: string): number {
   return score;
 }
 
-interface AmountResult {
-  poisha: number | null;
-  multiple: boolean;
-  tokensUsed: Set<string>;
-}
+// ---------------------------------------------------------------------------
+// Slot extraction: amount (digits + Bengali number words), date, wallet, category
+// ---------------------------------------------------------------------------
+
+const BN_NUMBERS: Record<string, number> = {
+  এক: 1, দুই: 2, তিন: 3, চার: 4, পাঁচ: 5, ছয়: 6, সাত: 7, আট: 8, নয়: 9, দশ: 10,
+  এগারো: 11, বারো: 12, তেরো: 13, চৌদ্দ: 14, পনেরো: 15, ষোলো: 16, সতেরো: 17, আঠারো: 18, উনিশ: 19, বিশ: 20,
+  ত্রিশ: 30, চল্লিশ: 40, পঞ্চাশ: 50, ষাট: 60, সত্তর: 70, আশি: 80, নব্বই: 90,
+  একশো: 100, দুইশো: 200, তিনশো: 300, চারশো: 400, পাঁচশো: 500, ছয়শো: 600, সাতশো: 700, আটশো: 800, নয়শো: 900,
+  হাজার: 1000, দেড়: 1.5, আড়াই: 2.5, সাড়ে: 0, // সাড়ে X = X + 0.5, handled below
+  ek: 1, dui: 2, tin: 3, char: 4, pach: 5, panch: 5, choy: 6, sat: 7, aat: 8, noy: 9, dosh: 10,
+  bish: 20, trish: 30, challish: 40, panchash: 50, shat: 60, shottor: 70, ashi: 80, nobboi: 90,
+  eksho: 100, duisho: 200, pachsho: 500, hajar: 1000,
+};
+
+interface AmountResult { poisha: number | null; multiple: boolean; tokensUsed: Set<string> }
 
 function extractAmount(text: string): AmountResult {
   const norm = normalizeDigits(text);
-  const re = /(৳\s*)?(\d[\d,]*(?:\.\d+)?)\s*(হাজার|লাখ|লক্ষ|k\b)?\s*(টাকা|tk\b|taka\b|৳|\/-)?/giu;
+  const re = /(৳\s*)?(\d[\d,]*(?:\.\d+)?)\s*(হাজার|লাখ|লক্ষ|hajar|k\b)?\s*(টাকা|tk\b|taka\b|৳|\/-)?/giu;
   const found: { value: number; marked: boolean; raw: string }[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(norm))) {
     const [whole, frac = ""] = m[2].replace(/,/g, "").split(".");
-    const mult = m[3] ? (/হাজার|k/i.test(m[3]) ? 1000 : 100000) : 1;
-    // Exact integer arithmetic; more than two decimal places of a taka (without a multiplier
-    // such as হাজার) cannot be a real amount, so it is rejected instead of silently rounded.
+    const mult = m[3] ? (/হাজার|hajar|k/i.test(m[3]) ? 1000 : 100000) : 1;
     const poisha = scaleToPoisha(whole, frac, mult);
     if (poisha == null || poisha <= 0) continue;
     found.push({ value: poisha, marked: Boolean(m[1] || m[4]), raw: m[0] });
@@ -88,14 +142,58 @@ function extractAmount(text: string): AmountResult {
   const marked = found.filter((f) => f.marked);
   if (marked.length === 1) return { poisha: marked[0].value, multiple: false, tokensUsed: used };
   if (found.length === 1) return { poisha: found[0].value, multiple: false, tokensUsed: used };
-  return { poisha: null, multiple: found.length > 1, tokensUsed: used };
+  if (found.length > 1) return { poisha: null, multiple: true, tokensUsed: used };
+
+  // Bengali number words: "পাঁচশো টাকা", "দেড় হাজার", "সাড়ে তিন হাজার", "পঞ্চাশ হাজার"
+  const tokens = tokenize(text);
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t === "সাড়ে" && BN_NUMBERS[tokens[i + 1]] !== undefined) {
+      let v = BN_NUMBERS[tokens[i + 1]] + 0.5;
+      let j = i + 2;
+      if (tokens[j] === "হাজার" || tokens[j] === "hajar") { v *= 1000; j++; }
+      else if (tokens[j] === "লাখ") { v *= 100000; j++; }
+      tokens.slice(i, j).forEach((x) => used.add(x));
+      return { poisha: Math.round(v * 100), multiple: false, tokensUsed: used };
+    }
+    if (BN_NUMBERS[t] !== undefined && t !== "সাড়ে") {
+      let v = BN_NUMBERS[t];
+      let j = i + 1;
+      if ((tokens[j] === "হাজার" || tokens[j] === "hajar") && v !== 1000) { v *= 1000; j++; }
+      else if (tokens[j] === "লাখ" || tokens[j] === "লক্ষ") { v *= 100000; j++; }
+      else if (BN_NUMBERS[tokens[j]] !== undefined && v >= 100 && BN_NUMBERS[tokens[j]] < 100) {
+        v += BN_NUMBERS[tokens[j]]; j++;
+      }
+      // only accept word-numbers near money context or with a multiplier, to
+      // avoid reading "একটা" style counts as amounts
+      const moneyCtx = tokens[j] === "টাকা" || tokens[j] === "taka" || j > i + 1 || v >= 100;
+      if (moneyCtx && v > 0) {
+        tokens.slice(i, j).forEach((x) => used.add(x));
+        return { poisha: Math.round(v * 100), multiple: false, tokensUsed: used };
+      }
+    }
+  }
+  return { poisha: null, multiple: false, tokensUsed: used };
+}
+
+function extractDate(text: string, today: string): string {
+  const lower = text.toLowerCase();
+  const tokens = tokenize(text);
+  if (/গতকাল|yesterday|gotokal/.test(lower)) return addDays(today, -1);
+  if (/আগামীকাল|tomorrow|agamikal/.test(lower)) return addDays(today, 1);
+  if (/পরশু|porshu/.test(lower)) return addDays(today, -2);
+  const daysAgo = lower.match(/(\d+)\s*(দিন আগে|din age)/);
+  if (daysAgo) return addDays(today, -parseInt(daysAgo[1], 10));
+  if (/গত সপ্তাহ|goto soptah/.test(lower)) return addDays(today, -7);
+  void tokens;
+  return today;
 }
 
 function pickWallet(tokens: string[], wallets: Wallet[]): { wallet: Wallet | null; ambiguous: Wallet[] } {
   const scored = wallets
     .map((w) => {
       let s = scoreName(tokens, w.name);
-      const alias: Record<string, string[]> = { bkash: ["বিকাশ", "bkash"], nagad: ["নগদ", "nagad"], rocket: ["রকেট"], bank: ["ব্যাংক", "bank"], cash: ["ক্যাশ", "cash", "নগদ"] };
+      const alias: Record<string, string[]> = { bkash: ["বিকাশ", "bkash"], nagad: ["নগদ", "nagad", "nogod"], rocket: ["রকেট", "rocket"], bank: ["ব্যাংক", "bank"], cash: ["ক্যাশ", "cash", "নগদ", "nogod"] };
       if (alias[w.type]?.some((a) => tokens.includes(a))) s += 1;
       return { w, s };
     })
@@ -103,9 +201,34 @@ function pickWallet(tokens: string[], wallets: Wallet[]): { wallet: Wallet | nul
   if (!scored.length) return { wallet: wallets.length === 1 ? wallets[0] : null, ambiguous: [] };
   const best = Math.max(...scored.map((x) => x.s));
   const top = scored.filter((x) => x.s === best).map((x) => x.w);
-  // "নগদ" can mean cash or the Nagad wallet; only treat as ambiguous if names differ clearly.
   if (top.length === 1) return { wallet: top[0], ambiguous: [] };
   return { wallet: null, ambiguous: top };
+}
+
+/** All wallets mentioned, in order of appearance (for transfers). */
+function mentionedWallets(text: string, wallets: Wallet[]): Wallet[] {
+  const lower = text.toLowerCase();
+  const hits: { w: Wallet; at: number }[] = [];
+  const alias: Record<string, string[]> = { bkash: ["বিকাশ", "bkash"], nagad: ["নগদ", "nagad", "nogod"], rocket: ["রকেট", "rocket"], bank: ["ব্যাংক", "bank"], cash: ["ক্যাশ", "cash", "নগদ টাকা", "নগদ", "পকেট", "nogod"] };
+  for (const w of wallets) {
+    const names = [w.name.toLowerCase(), ...(alias[w.type] ?? [])];
+    let at = -1;
+    for (const n of names) {
+      const i = lower.indexOf(n);
+      if (i >= 0 && (at < 0 || i < at)) at = i;
+    }
+    if (at >= 0) hits.push({ w, at });
+  }
+  return hits.sort((a, b) => a.at - b.at).map((h) => h.w);
+}
+
+function pickCategory(tokens: string[], cats: Category[]): { category: Category | null; ambiguous: Category[] } {
+  const scored = cats.map((c) => ({ c, s: scoreName(tokens, c.name) })).filter((x) => x.s > 0);
+  if (!scored.length) return { category: cats.length === 1 ? cats[0] : null, ambiguous: [] };
+  const best = Math.max(...scored.map((x) => x.s));
+  const top = scored.filter((x) => x.s === best).map((x) => x.c);
+  if (top.length === 1) return { category: top[0], ambiguous: [] };
+  return { category: null, ambiguous: top };
 }
 
 function matchTx(tokens: string[], tx: Tx): boolean {
@@ -113,146 +236,466 @@ function matchTx(tokens: string[], tx: Tx): boolean {
   return names.some((n) => tokens.some((t) => hit(t, n)));
 }
 
-export function parseAssistant(input: string, ledger: Ledger, d: Derived, today = todayISO()): Reply {
+function findTx(tokens: string[], d: Derived, amount: number | null, ctx?: AssistantContext): Tx[] {
+  let cands = d.active.filter((t) => matchTx(tokens, t) && (amount == null || t.amount === amount));
+  if (!cands.length && ctx?.lastTxId) {
+    const t = d.txById.get(ctx.lastTxId);
+    if (t && !t.deletedAt && /ওটা|ওইটা|আগেরটা|সেটা|ota|oita|ager/.test(tokens.join(" "))) cands = [t];
+  }
+  if (!cands.length && /শেষ|শেষের|last|shesh/.test(tokens.join(" "))) {
+    cands = [...d.active].sort((a, b) => b.createdAt - a.createdAt).slice(0, 1);
+  }
+  return cands.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function titleFrom(text: string, skip: Set<string>, ownTokens: string[]): string {
+  const rest = (text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((w) => {
+    const l = w.toLowerCase();
+    return !STOP.has(l) && !skip.has(l) && !/^\d+$/.test(l) &&
+      !PAY_WORDS.has(l) && !INCOME_WORDS.has(l) && !DUE_WORDS.has(l) && !DELETE_WORDS.has(l) &&
+      !ownTokens.some((n) => hit(l, n));
+  });
+  return rest.join(" ").trim();
+}
+
+// ---------------------------------------------------------------------------
+// Main entry
+// ---------------------------------------------------------------------------
+
+/** Varied, natural phrasing so replies don't feel canned. Deterministic per text. */
+function vary(text: string, options: string[]): string {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  return options[h % options.length];
+}
+const DRAFT_OK = [
+  "খসড়া করে দিয়েছি — মিলিয়ে নিয়ে নিশ্চিত করুন।",
+  "এই নিন খসড়া। ঠিক থাকলে নিশ্চিত করুন।",
+  "বুঝেছি। খসড়াটা দেখে নিন, তারপর নিশ্চিত করুন।",
+  "হয়ে গেছে প্রায় — খসড়া মিলিয়ে নিশ্চিত করুন।",
+];
+
+const INTENT_LABEL: Record<Intent, string> = {
+  add_expense: "খরচ যোগ", add_income: "আয় যোগ", add_due: "বাকি যোগ", pay_due: "বাকি পরিশোধ",
+  edit_tx: "হিসাব এডিট", delete_tx: "হিসাব মোছা", transfer: "ওয়ালেট ট্রান্সফার", set_budget: "বাজেট",
+  query_balance: "ব্যালান্স জানা", query_expense: "খরচ জানা", query_due: "বাকি জানা",
+  add_shopping: "কেনার তালিকা", shopping_done: "কেনা সম্পন্ন", wallet_manage: "ওয়ালেট",
+  category_manage: "ক্যাটাগরি", settings_nav: "সেটিংস/পেজ", help_other: "সাহায্য",
+};
+
+export function parseAssistant(
+  input: string, ledger: Ledger, d: Derived, today = todayISO(), ctx?: AssistantContext,
+): Reply {
   const text = normalizeDigits(input).trim();
   if (!text) return { text: "কী হিসাব করতে চান লিখুন। যেমন: “আজ বাজারে ৫০০ টাকা খরচ”।" };
+
+  // Several commands in one message: split on আর/এবং/কমা when each part
+  // carries its own amount or verb. Keep it conservative.
+  const parts = text.split(/\s+(?:আর|এবং|ar|ebong)\s+|[,;]\s*/i).filter((p) => p.trim().length > 2);
+  if (parts.length > 1 && parts.every((p) => extractAmount(p).poisha != null || classifyIntent(p).confidence > 0.45)) {
+    const replies = parts.map((p) => parseSingle(p, ledger, d, today, ctx));
+    const drafts = replies.flatMap((r) => (r.draft ? [r.draft] : []));
+    if (drafts.length > 1) {
+      return {
+        text: `${drafts.length}টি কাজের খসড়া করেছি। প্রতিটি মিলিয়ে নিশ্চিত করুন।`,
+        draft: drafts[0], drafts,
+      };
+    }
+  }
+  return parseSingle(text, ledger, d, today, ctx);
+}
+
+function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ctx?: AssistantContext): Reply {
   const tokens = tokenize(text);
   const lower = text.toLowerCase();
   const has = (set: Set<string>) => tokens.some((t) => set.has(t));
+  const guess = classifyIntent(text);
+  let intent = guess.intent;
+  // The user's own confirmed phrasings outrank the general model.
+  const learned = learnedIntent(text);
+  if (learned) intent = learned.intent;
 
-  const date = lower.includes("গতকাল") || lower.includes("yesterday")
-    ? addDays(today, -1)
-    : lower.includes("আগামীকাল") || lower.includes("tomorrow")
-      ? addDays(today, 1)
-      : today;
+  // Safety overrides: whole-word verbs beat the model for destructive/pay
+  // actions, and protect look-alike words (বাদাম, পাবনা, আয়না, paypal).
+  if (has(DELETE_WORDS) && intent !== "shopping_done" && intent !== "wallet_manage" && intent !== "category_manage") intent = "delete_tx";
+  else if (has(PAY_WORDS) && (intent === "add_expense" || intent === "add_due" || intent === "query_due")) intent = "pay_due";
 
   const wallets = ledger.wallets.filter((w) => !w.archived);
   const cats = ledger.categories.filter((c) => !c.archived);
   const amount = extractAmount(text);
-  // When no wallet is named we pre-select cash; the draft always shows it before the user confirms.
+  const date = extractDate(text, today);
   const defaultWallet = wallets.find((w) => w.type === "cash") ?? wallets[0] ?? null;
+  const base = { intent, confidence: guess.confidence };
 
-  // ---------- delete ----------
-  if (has(DELETE_WORDS)) {
-    const cands = d.active
-      .filter((t) => matchTx(tokens, t) && (amount.poisha == null || t.amount === amount.poisha))
-      .sort((a, b) => b.createdAt - a.createdAt);
-    if (cands.length !== 1) {
-      return {
-        text: cands.length === 0
-          ? "কোন লেনদেন মুছব বুঝতে পারিনি। লেনদেনের নাম বা পরিমাণ লিখুন, অথবা লেনদেন তালিকা থেকে মুছুন।"
-          : `${cands.length}টি লেনদেন মিলেছে। পরিমাণসহ লিখুন, যেমন “${cands[0].title} ${cands[0].amount / 100} টাকা মুছুন”।`,
-      };
-    }
-    const tx = cands[0];
-    return {
-      text: "মুছে ফেলার খসড়া করেছি। নিশ্চিত না করলে কিছুই মুছবে না।",
-      draft: {
-        type: "delete", id: uid(), txId: tx.id, summary: "লেনদেন মুছে ফেলা",
-        lines: [["শিরোনাম", tx.title], ["পরিমাণ", formatMoney(tx.amount)], ["তারিখ", formatDate(tx.date)]],
-      },
-    };
-  }
-
-  // ---------- pay a due ----------
-  if (has(PAY_WORDS)) {
-    const open = d.active.filter((t) => t.dueDirection && remainingOf(d, t) > 0);
-    const cands = open.filter((t) => matchTx(tokens, t));
-    if (cands.length !== 1) {
-      const names = [...new Set(open.map((t) => t.party || t.title))].slice(0, 5);
-      return {
-        text: open.length === 0
-          ? "এখন কোনো বাকি খোলা নেই।"
-          : "কোন বাকি পরিশোধ করব নিশ্চিত হতে পারিনি। দোকান বা ব্যক্তির নাম লিখুন।",
-        suggest: names.map((n) => `${n}-কে পরিশোধ`),
-      };
-    }
-    if (amount.multiple) return { text: "একাধিক সংখ্যা পেয়েছি। শুধু পরিশোধের পরিমাণটি লিখুন, যেমন: “৫০০ টাকা পরিশোধ”।" };
-    const tx = cands[0];
-    const remaining = remainingOf(d, tx);
-    const pay = amount.poisha ?? remaining;
-    if (pay <= 0 || pay > remaining) return { text: `পরিশোধের পরিমাণ বাকির মধ্যে হতে হবে। বাকি আছে ${formatMoney(remaining)}।` };
-    const picked = pickWallet(tokens, wallets);
-    const ambiguous = picked.ambiguous;
-    const wallet = picked.wallet ?? (ambiguous.length ? null : defaultWallet);
-    if (!wallet) {
-      return {
-        text: ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${ambiguous.map((w) => w.name).join(", ")}। একটি বেছে নিন।` : "কোন ওয়ালেট থেকে পরিশোধ করব?",
-        suggest: (ambiguous.length ? ambiguous : wallets).map((w) => `${text} ${w.name} থেকে`),
-      };
-    }
-    return {
-      text: "পরিশোধের খসড়া করেছি। মিলিয়ে নিয়ে নিশ্চিত করুন।",
-      draft: {
-        type: "pay", id: uid(), txId: tx.id, walletId: wallet.id, amount: pay, date, summary: "বাকি পরিশোধ",
-        lines: [
-          ["দোকান/ব্যক্তি", tx.party || tx.title],
-          ["বাকি ছিল", formatMoney(remaining)],
-          ["এখন পরিশোধ", formatMoney(pay)],
-          ["ওয়ালেট", wallet.name],
-          ["পরে বাকি থাকবে", formatMoney(remaining - pay)],
-        ],
-      },
-    };
-  }
-
-  // ---------- add ----------
-  if (amount.multiple) return { text: "একাধিক সংখ্যা পেয়েছি, কোনটি টাকার পরিমাণ বুঝতে পারিনি। টাকার পাশে “টাকা” বা “৳” লিখুন।" };
-  if (amount.poisha == null) return { text: "টাকার পরিমাণ বুঝতে পারিনি। যেমন লিখুন: “আজ বাজারে ৫০০ টাকা খরচ”।" };
-
-  const kind: Kind = has(INCOME_WORDS) ? "income" : "expense";
-  const pool = cats.filter((c) => c.kind === kind);
-  const scored = pool.map((c) => ({ c, s: scoreName(tokens, c.name) })).filter((x) => x.s > 0);
-  let category: Category | null = null;
-  if (scored.length) {
-    const best = Math.max(...scored.map((x) => x.s));
-    const top = scored.filter((x) => x.s === best);
-    if (top.length > 1) {
-      return { text: `একাধিক ক্যাটাগরি মিলেছে: ${top.map((x) => x.c.name).join(", ")}।`, suggest: top.map((x) => `${text} (${x.c.name})`) };
-    }
-    category = top[0].c;
-  } else if (pool.length === 1) category = pool[0];
-  if (!category) {
-    return { text: "ক্যাটাগরি বুঝতে পারিনি। ক্যাটাগরির নাম লিখুন।", suggest: pool.slice(0, 6).map((c) => `${text} (${c.name})`) };
-  }
-
-  const isDue = has(DUE_WORDS);
-  let wallet: Wallet | null = null;
-  if (!isDue) {
-    const pick = pickWallet(tokens, wallets);
-    if (!pick.wallet && !pick.ambiguous.length) pick.wallet = defaultWallet;
-    if (!pick.wallet) {
-      return {
-        text: pick.ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${pick.ambiguous.map((w) => w.name).join(", ")}।` : "কোন ওয়ালেট ব্যবহার করব?",
-        suggest: (pick.ambiguous.length ? pick.ambiguous : wallets).map((w) => `${text} ${w.name}`),
-      };
-    }
-    wallet = pick.wallet;
-  }
-  const skip = new Set<string>([...amount.tokensUsed]);
-  const ownTokens = [...nameTokens(category.name), ...wallets.flatMap((w) => nameTokens(w.name))];
-  const rest = (text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((w) => {
-    const l = w.toLowerCase();
-    return (
-      !STOP.has(l) && !skip.has(l) && !/^\d+$/.test(l) && !PAY_WORDS.has(l) && !INCOME_WORDS.has(l) && !DUE_WORDS.has(l) &&
-      !ownTokens.some((n) => hit(l, n))
-    );
+  const askAmount = (): Reply => ({
+    ...base,
+    text: amount.multiple
+      ? "একাধিক সংখ্যা পেয়েছি, কোনটি টাকার পরিমাণ বুঝতে পারিনি। টাকার পাশে “টাকা” বা “৳” লিখুন।"
+      : "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০",
   });
-  const title = rest.join(" ").trim() || category.name;
 
-  return {
-    text: "নতুন হিসাবের খসড়া করেছি। ঠিক থাকলে নিশ্চিত করুন।",
-    draft: {
-      type: "add", id: uid(), kind, title, amount: amount.poisha, categoryId: category.id,
-      walletId: wallet?.id ?? null, date, paid: !isDue, summary: kind === "expense" ? "নতুন খরচ" : "নতুন আয়",
-      lines: [
-        ["ধরন", kind === "expense" ? "খরচ" : "আয়"],
-        ["শিরোনাম", title],
-        ["পরিমাণ", formatMoney(amount.poisha)],
-        ["ক্যাটাগরি", category.name],
-        ["তারিখ", formatDate(date)],
-        isDue ? ["অবস্থা", kind === "expense" ? "বাকি (এখনো দেওয়া হয়নি)" : "বাকি (এখনো পাওয়া যায়নি)"] : ["ওয়ালেট", wallet!.name],
-      ],
-    },
-  };
+  // Low confidence on a mutating intent: ask, don't guess.
+  const MUTATING: Intent[] = ["add_expense", "add_income", "add_due", "pay_due", "edit_tx", "delete_tx", "transfer", "set_budget", "wallet_manage", "category_manage"];
+  if ((intent === "add_expense" || intent === "add_income" || intent === "add_due") && amount.poisha == null && !amount.multiple) {
+    return { ...base, text: "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০" };
+  }
+  if (guess.confidence < 0.3 && MUTATING.includes(intent) && !has(DELETE_WORDS) && !has(PAY_WORDS)) {
+    return {
+      ...base,
+      text: `ঠিক বুঝতে পারিনি — আপনি কি “${INTENT_LABEL[intent]}” নাকি “${INTENT_LABEL[guess.second.intent]}” করতে চাইছেন? আরেকটু স্পষ্ট করে লিখুন।`,
+      suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "বিকাশে কত টাকা আছে", "করিমের বাকি শোধ করলাম ২০০ টাকা"],
+    };
+  }
+
+  switch (intent) {
+    case "help_other":
+      return {
+        ...base,
+        text: "আমি খাতার সব কাজ লিখে করতে পারি: খরচ/আয় যোগ, বাকি ও পরিশোধ, এডিট, মোছা, ট্রান্সফার, বাজেট, কেনার তালিকা, ওয়ালেট/ক্যাটাগরি, আর হিসাব জানা। যেমন: “রিকশা ভাড়া ৮০ টাকা”, “ওই খরচটা ৬০০ করো”, “বিকাশে কত আছে”, “এই মাসে কত খরচ হলো”।",
+        suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "কার কাছে কত বাকি আছে"],
+      };
+
+    case "query_balance": {
+      const mentioned = mentionedWallets(text, wallets);
+      if (mentioned.length === 1) {
+        const w = mentioned[0];
+        return { ...base, text: `${w.name}-এ আছে ${formatMoney(d.balances.get(w.id) ?? 0)}।` };
+      }
+      const lines = wallets.map((w) => `${w.name}: ${formatMoney(d.balances.get(w.id) ?? 0)}`).join(" · ");
+      return { ...base, text: `মোট ব্যালান্স ${formatMoney(totalBalance(ledger, d))}। ${lines}` };
+    }
+
+    case "query_expense": {
+      const month = /গত মাস|goto mash/.test(lower) ? shiftMonth(currentMonthKey(), -1) : currentMonthKey();
+      const s = monthSummary(d, month);
+      const catPick = pickCategory(tokens, cats.filter((c) => c.kind === "expense"));
+      if (catPick.category && scoreName(tokens, catPick.category.name) > 0) {
+        const spend = categorySpend(d, month).find((x) => x.categoryId === catPick.category!.id);
+        return { ...base, text: `${monthLabel(month)}-এ ${catPick.category.name}-এ খরচ হয়েছে ${formatMoney(spend?.amount ?? 0)}।` };
+      }
+      if (/বড়|boro|biggest/.test(lower)) {
+        const top = d.active.filter((t) => t.kind === "expense" && monthKeyOf(t.date) === month)
+          .sort((a, b) => b.amount - a.amount)[0];
+        return { ...base, text: top ? `সবচেয়ে বড় খরচ: ${top.title} — ${formatMoney(top.amount)} (${formatDate(top.date)})।` : "এই মাসে এখনো কোনো খরচ নেই।" };
+      }
+      const prev = monthSummary(d, shiftMonth(month, -1));
+      const top = categorySpend(d, month)[0];
+      const topName = top ? d.catById.get(top.categoryId)?.name : null;
+      const diff = s.expenseTotal - prev.expenseTotal;
+      const cmp = prev.expenseTotal > 0
+        ? ` আগের মাসের তুলনায় ${formatMoney(Math.abs(diff))} ${diff > 0 ? "বেশি" : diff < 0 ? "কম" : "সমান"}।`
+        : "";
+      return {
+        ...base,
+        text: `${monthLabel(month)}-এ মোট খরচ ${formatMoney(s.expenseTotal)}, আয় ${formatMoney(s.incomeTotal)}।${cmp}${topName ? ` সবচেয়ে বেশি গেছে ${topName}-এ (${formatMoney(top.amount)})।` : ""}`,
+        suggest: ["সবচেয়ে বড় খরচ কোনটা", "বিকাশে কত টাকা আছে", "কার কাছে কত বাকি আছে"],
+      };
+    }
+
+    case "query_due": {
+      const items = dueItems(d).filter((i) => i.remaining > 0);
+      if (!items.length) return { ...base, text: "এখন কোনো বাকি খোলা নেই।" };
+      const totals = openDueTotals(items);
+      const top = items.slice(0, 5).map((i) => `${i.tx.party || i.tx.title}: ${formatMoney(i.remaining)}`).join(" · ");
+      return {
+        ...base,
+        text: `মোট পাবেন ${formatMoney(totals.receivable)}, দিতে হবে ${formatMoney(totals.payable)}। ${top}`,
+      };
+    }
+
+    case "delete_tx": {
+      if (!has(DELETE_WORDS) && guess.confidence < 0.5) {
+        return { ...base, text: "মুছতে চাইলে স্পষ্ট করে লিখুন, যেমন: “চাল ৫০০ টাকা বাদ দিন”।" };
+      }
+      const cands = findTx(tokens, d, amount.poisha, ctx);
+      if (cands.length !== 1) {
+        return {
+          ...base,
+          text: cands.length === 0
+            ? "কোন লেনদেন মুছব বুঝতে পারিনি। লেনদেনের নাম বা পরিমাণ লিখুন।"
+            : `${cands.length}টি লেনদেন মিলেছে। পরিমাণসহ লিখুন, যেমন “${cands[0].title} ${cands[0].amount / 100} টাকা মুছুন”।`,
+          suggest: cands.slice(0, 4).map((t) => `${t.title} ${t.amount / 100} টাকা মুছুন`),
+        };
+      }
+      const tx = cands[0];
+      return {
+        ...base, text: "মুছে ফেলার খসড়া করেছি। নিশ্চিত না করলে কিছুই মুছবে না।",
+        draft: { type: "delete", id: uid(), txId: tx.id, summary: "লেনদেন মুছে ফেলা",
+          lines: [["শিরোনাম", tx.title], ["পরিমাণ", formatMoney(tx.amount)], ["তারিখ", formatDate(tx.date)]] },
+      };
+    }
+
+    case "edit_tx": {
+      const cands = findTx(tokens, d, null, ctx);
+      if (cands.length !== 1) {
+        return {
+          ...base,
+          text: cands.length === 0
+            ? "কোন হিসাবটা এডিট করব বুঝতে পারিনি। নামসহ লিখুন, যেমন: “বাজারের হিসাবটা ৫৫০ টাকা করো”।"
+            : `${cands.length}টি হিসাব মিলেছে — কোনটা এডিট করব? নাম বা পরিমাণসহ লিখুন।`,
+          suggest: cands.slice(0, 4).map((t) => `${t.title} হিসাবটা এডিট করো`),
+        };
+      }
+      const tx = cands[0];
+      const patch: Extract<Draft, { type: "edit" }>["patch"] = {};
+      const lines: DraftLine[] = [["হিসাব", tx.title]];
+      if (amount.poisha != null && amount.poisha !== tx.amount) {
+        patch.amount = amount.poisha;
+        lines.push(["পরিমাণ", `${formatMoney(tx.amount)} → ${formatMoney(amount.poisha)}`]);
+      }
+      const catPick = pickCategory(tokens, cats.filter((c) => c.kind === tx.kind));
+      if (catPick.category && catPick.category.id !== tx.categoryId && scoreName(tokens, catPick.category.name) > 0) {
+        patch.categoryId = catPick.category.id;
+        lines.push(["ক্যাটাগরি", `${d.catById.get(tx.categoryId)?.name ?? "—"} → ${catPick.category.name}`]);
+      }
+      const walletPick = pickWallet(tokens, wallets);
+      if (walletPick.wallet && walletPick.wallet.id !== tx.walletId && mentionedWallets(text, wallets).length) {
+        patch.walletId = walletPick.wallet.id;
+        lines.push(["ওয়ালেট", walletPick.wallet.name]);
+      }
+      if (date !== today && date !== tx.date) {
+        patch.date = date;
+        lines.push(["তারিখ", `${formatDate(tx.date)} → ${formatDate(date)}`]);
+      }
+      if (!Object.keys(patch).length) {
+        return { ...base, text: `“${tx.title}” হিসাবটা পেয়েছি। কী বদলাব — পরিমাণ, তারিখ, ক্যাটাগরি নাকি ওয়ালেট? যেমন: “${tx.title} হিসাবটা ৫৫০ টাকা করো”।` };
+      }
+      return {
+        ...base, text: vary(text, DRAFT_OK),
+        draft: { type: "edit", id: uid(), txId: tx.id, patch, summary: "হিসাব এডিট", lines },
+      };
+    }
+
+    case "pay_due": {
+      const open = d.active.filter((t) => t.dueDirection && remainingOf(d, t) > 0);
+      let cands = open.filter((t) => matchTx(tokens, t));
+      if (!cands.length && open.length === 1) cands = open;
+      if (cands.length !== 1) {
+        const names = [...new Set(open.map((t) => t.party || t.title))].slice(0, 5);
+        return {
+          ...base,
+          text: open.length === 0 ? "এখন কোনো বাকি খোলা নেই।" : "কোন বাকি পরিশোধ করব নিশ্চিত হতে পারিনি। দোকান বা ব্যক্তির নাম লিখুন।",
+          suggest: names.map((n) => `${n}-কে পরিশোধ`),
+        };
+      }
+      if (amount.multiple) return askAmount();
+      const tx = cands[0];
+      const remaining = remainingOf(d, tx);
+      const pay = amount.poisha ?? remaining;
+      if (pay <= 0 || pay > remaining) return { ...base, text: `পরিশোধের পরিমাণ বাকির মধ্যে হতে হবে। বাকি আছে ${formatMoney(remaining)}।` };
+      const picked = pickWallet(tokens, wallets);
+      const wallet = picked.wallet ?? (picked.ambiguous.length ? null : defaultWallet);
+      if (!wallet) {
+        return {
+          ...base,
+          text: picked.ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${picked.ambiguous.map((w) => w.name).join(", ")}। একটি বেছে নিন।` : "কোন ওয়ালেট থেকে পরিশোধ করব?",
+          suggest: (picked.ambiguous.length ? picked.ambiguous : wallets).map((w) => `${text} ${w.name} থেকে`),
+        };
+      }
+      return {
+        ...base, text: vary(text, DRAFT_OK),
+        draft: { type: "pay", id: uid(), txId: tx.id, walletId: wallet.id, amount: pay, date, summary: "বাকি পরিশোধ",
+          lines: [["দোকান/ব্যক্তি", tx.party || tx.title], ["বাকি ছিল", formatMoney(remaining)],
+            ["এখন পরিশোধ", formatMoney(pay)], ["ওয়ালেট", wallet.name], ["পরে বাকি থাকবে", formatMoney(remaining - pay)]] },
+      };
+    }
+
+    case "transfer": {
+      if (amount.poisha == null) return askAmount();
+      const mentioned = mentionedWallets(text, wallets);
+      if (mentioned.length < 2) {
+        return {
+          ...base,
+          text: "কোন ওয়ালেট থেকে কোন ওয়ালেটে পাঠাবেন? যেমন: “ব্যাংক থেকে বিকাশে ৫০০০ টাকা”।",
+          suggest: wallets.slice(0, 3).map((w) => `${w.name} থেকে বিকাশে ${amount.poisha! / 100} টাকা`),
+        };
+      }
+      const [from, to] = mentioned;
+      return {
+        ...base, text: vary(text, DRAFT_OK),
+        draft: { type: "transfer", id: uid(), fromWalletId: from.id, toWalletId: to.id, amount: amount.poisha, date,
+          summary: "ওয়ালেট ট্রান্সফার",
+          lines: [["থেকে", from.name], ["যাবে", to.name], ["পরিমাণ", formatMoney(amount.poisha)], ["তারিখ", formatDate(date)]] },
+      };
+    }
+
+    case "set_budget": {
+      if (amount.poisha == null) return askAmount();
+      const monthKey = /গত মাস|goto mash/.test(lower) ? shiftMonth(currentMonthKey(), -1) : currentMonthKey();
+      const catPick = pickCategory(tokens, cats.filter((c) => c.kind === "expense"));
+      const category = catPick.category && scoreName(tokens, catPick.category.name) > 0 ? catPick.category : null;
+      return {
+        ...base, text: "বাজেটের খসড়া করেছি। মিলিয়ে নিয়ে নিশ্চিত করুন।",
+        draft: { type: "budget", id: uid(), monthKey, categoryId: category?.id ?? null, limit: amount.poisha,
+          summary: category ? `${category.name} বাজেট` : "মাসিক বাজেট",
+          lines: [["মাস", monthLabel(monthKey)], ...(category ? [["ক্যাটাগরি", category.name] as DraftLine] : []),
+            ["সীমা", formatMoney(amount.poisha)]] },
+      };
+    }
+
+    case "add_shopping": {
+      const catPick = pickCategory(tokens, cats.filter((c) => c.kind === "expense"));
+      const category = catPick.category ?? cats.find((c) => c.kind === "expense")!;
+      const title = titleFrom(text, amount.tokensUsed, [...nameTokens(category.name), "তালিকা", "লিস্ট", "ফর্দ", "list", "কেনার", "কিনতে", "হবে", "লিখে", "রাখো", "যোগ"]) || category.name;
+      return {
+        ...base, text: "কেনার তালিকায় যোগের খসড়া করেছি।",
+        draft: { type: "todo-add", id: uid(), title, categoryId: category.id, estimate: amount.poisha,
+          summary: "কেনার তালিকা",
+          lines: [["জিনিস", title], ["ক্যাটাগরি", category.name],
+            ...(amount.poisha ? [["আনুমানিক দাম", formatMoney(amount.poisha)] as DraftLine] : [])] },
+      };
+    }
+
+    case "shopping_done": {
+      const open = ledger.todos.filter((t) => !t.done && !t.deletedAt);
+      const cands = open.filter((t) => nameTokens(t.title).some((n) => tokens.some((x) => hit(x, n))));
+      if (cands.length !== 1) {
+        return {
+          ...base,
+          text: open.length === 0 ? "কেনার তালিকায় বাকি কিছু নেই।" : "কোন জিনিসটা কেনা হয়েছে বুঝতে পারিনি। নামসহ লিখুন।",
+          suggest: open.slice(0, 4).map((t) => `${t.title} কেনা হয়ে গেছে`),
+        };
+      }
+      const todo: Todo = cands[0];
+      return {
+        ...base, text: "কেনা সম্পন্নের খসড়া করেছি।",
+        draft: { type: "todo-toggle", id: uid(), todoId: todo.id, done: true, summary: "কেনা সম্পন্ন",
+          lines: [["জিনিস", todo.title], ["অবস্থা", "বাকি → কেনা হয়েছে"]] },
+      };
+    }
+
+    case "wallet_manage": {
+      const mentioned = mentionedWallets(text, ledger.wallets);
+      const archive = /আর্কাইভ|লুক|বন্ধ|archive|luk|bondho/.test(lower);
+      if (archive && mentioned.length >= 1) {
+        const w = mentioned[0];
+        return {
+          ...base, text: "ওয়ালেট আর্কাইভের খসড়া করেছি।",
+          draft: { type: "wallet-archive", id: uid(), walletId: w.id, archived: !w.archived,
+            summary: w.archived ? "ওয়ালেট ফিরিয়ে আনা" : "ওয়ালেট আর্কাইভ",
+            lines: [["ওয়ালেট", w.name], ["অবস্থা", w.archived ? "আর্কাইভ → সক্রিয়" : "সক্রিয় → আর্কাইভ"]] },
+        };
+      }
+      const typeGuess: [RegExp, WalletType, string][] = [
+        [/বিকাশ|bkash/, "bkash", "#A83E3E"], [/নগদ|nagad|nogod/, "nagad", "#C99B48"],
+        [/রকেট|rocket/, "rocket", "#6B5B95"], [/ব্যাংক|bank/, "bank", "#2F628A"], [/ক্যাশ|cash|নগদ টাকা/, "cash", "#145443"],
+      ];
+      const found = typeGuess.find(([re]) => re.test(lower));
+      const name = titleFrom(text, amount.tokensUsed, ["ওয়ালেট", "wallet", "নতুন", "বানাও", "খুলো", "যোগ", "নামে", "notun", "banao", "khulo"]) ||
+        (found ? { bkash: "বিকাশ", nagad: "নগদ", rocket: "রকেট", bank: "ব্যাংক হিসাব", cash: "নগদ টাকা", custom: "নতুন ওয়ালেট" }[found[1]] : "নতুন ওয়ালেট");
+      return {
+        ...base, text: "নতুন ওয়ালেটের খসড়া করেছি।",
+        draft: { type: "wallet-save", id: uid(), name, walletType: found?.[1] ?? "custom",
+          openingPoisha: amount.poisha ?? 0, color: found?.[2] ?? "#37474F", summary: "নতুন ওয়ালেট",
+          lines: [["নাম", name], ["শুরুর ব্যালান্স", formatMoney(amount.poisha ?? 0)]] },
+      };
+    }
+
+    case "category_manage": {
+      const archive = /আর্কাইভ|বন্ধ|লুক|archive|bondho/.test(lower);
+      const catPick = pickCategory(tokens, ledger.categories);
+      if (archive && catPick.category) {
+        const c = catPick.category;
+        return {
+          ...base, text: "ক্যাটাগরি আর্কাইভের খসড়া করেছি।",
+          draft: { type: "category-archive", id: uid(), categoryId: c.id, archived: !c.archived,
+            summary: c.archived ? "ক্যাটাগরি ফিরিয়ে আনা" : "ক্যাটাগরি আর্কাইভ",
+            lines: [["ক্যাটাগরি", c.name], ["অবস্থা", c.archived ? "আর্কাইভ → সক্রিয়" : "সক্রিয় → আর্কাইভ"]] },
+        };
+      }
+      const kind: Kind = has(INCOME_WORDS) ? "income" : "expense";
+      const name = titleFrom(text, amount.tokensUsed, ["ক্যাটাগরি", "category", "নতুন", "বানাও", "খুলো", "নামে", "ভাগ", "notun", "banao", "khulo"]) || "নতুন ক্যাটাগরি";
+      return {
+        ...base, text: "নতুন ক্যাটাগরির খসড়া করেছি।",
+        draft: { type: "category-save", id: uid(), name, kind, color: "#5B6B3A", icon: "tag",
+          summary: "নতুন ক্যাটাগরি", lines: [["নাম", name], ["ধরন", kind === "income" ? "আয়" : "খরচ"]] },
+      };
+    }
+
+    case "settings_nav": {
+      if (/রিসেট|reset|সব মুছ|ডেটা মুছ/.test(lower)) {
+        return {
+          ...base,
+          text: "সব ডেটা মোছার মতো বিপজ্জনক কাজ আমি সরাসরি করি না। সেটিংস পেজে গিয়ে সতর্কতা পড়ে নিজে নিশ্চিত করতে হবে।",
+          draft: { type: "navigate", id: uid(), path: "/settings", summary: "সেটিংসে যাওয়া", lines: [["পেজ", "সেটিংস"]] },
+        };
+      }
+      if (/ডার্ক|dark|রাতের মোড|অন্ধকার/.test(lower)) {
+        const off = /বন্ধ|off|লাইট|light/.test(lower);
+        return {
+          ...base, text: "থিম বদলের খসড়া করেছি।",
+          draft: { type: "settings", id: uid(), patch: { theme: off ? "light" : "dark" },
+            summary: "থিম", lines: [["থিম", off ? "হালকা" : "গাঢ় (ডার্ক)"]] },
+        };
+      }
+      if (/সংখ্যা|digit|ইংরেজি সংখ্যা|বাংলা সংখ্যা/.test(lower)) {
+        const en = /ইংরেজি|english|en/.test(lower);
+        return {
+          ...base, text: "সংখ্যার ধরন বদলের খসড়া করেছি।",
+          draft: { type: "settings", id: uid(), patch: { digits: en ? "en" : "bn" },
+            summary: "সংখ্যার ধরন", lines: [["সংখ্যা", en ? "English (123)" : "বাংলা (১২৩)"]] },
+        };
+      }
+      const pages: [RegExp, string, string][] = [
+        [/রিপোর্ট|report/, "/reports", "রিপোর্ট"], [/বাকি|due/, "/dues", "বাকির খাতা"],
+        [/ওয়ালেট|wallet/, "/wallets", "ওয়ালেট"], [/বাজেট|budget/, "/budget", "বাজেট"],
+        [/কেনার|shopping|তালিকা/, "/shopping", "কেনার তালিকা"], [/লেনদেন|transaction/, "/transactions", "লেনদেন"],
+        [/ক্যাটাগরি|category/, "/categories", "ক্যাটাগরি"], [/সেটিংস|settings|ব্যাকআপ|backup/, "/settings", "সেটিংস"],
+        [/হোম|home/, "/", "হোম"],
+      ];
+      const page = pages.find(([re]) => re.test(lower)) ?? pages[7];
+      return {
+        ...base, text: `${page[2]} পেজে যাওয়ার খসড়া করেছি।`,
+        draft: { type: "navigate", id: uid(), path: page[1], summary: "পেজে যাওয়া", lines: [["পেজ", page[2]]] },
+      };
+    }
+
+    case "add_expense":
+    case "add_income":
+    case "add_due": {
+      if (amount.poisha == null) return askAmount();
+      const kind: Kind = intent === "add_income" ? "income" : "expense";
+      const isDue = intent === "add_due" || has(DUE_WORDS);
+      const pool = cats.filter((c) => c.kind === kind);
+      const catPick = pickCategory(tokens, pool);
+      if (!catPick.category) {
+        return {
+          ...base,
+          text: catPick.ambiguous.length
+            ? `একাধিক ক্যাটাগরি মিলেছে: ${catPick.ambiguous.map((c) => c.name).join(", ")}।`
+            : "ক্যাটাগরি বুঝতে পারিনি। ক্যাটাগরির নাম লিখুন।",
+          suggest: (catPick.ambiguous.length ? catPick.ambiguous : pool).slice(0, 6).map((c) => `${text} (${c.name})`),
+        };
+      }
+      const category = catPick.category;
+      let wallet: Wallet | null = null;
+      if (!isDue) {
+        const pick = pickWallet(tokens, wallets);
+        wallet = pick.wallet ?? (pick.ambiguous.length ? null : defaultWallet);
+        if (!wallet) {
+          return {
+            ...base,
+            text: pick.ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${pick.ambiguous.map((w) => w.name).join(", ")}।` : "কোন ওয়ালেট ব্যবহার করব?",
+            suggest: (pick.ambiguous.length ? pick.ambiguous : wallets).map((w) => `${text} ${w.name}`),
+          };
+        }
+      }
+      const ownTokens = [...nameTokens(category.name), ...wallets.flatMap((w) => nameTokens(w.name))];
+      const title = titleFrom(text, amount.tokensUsed, ownTokens) || category.name;
+      return {
+        ...base, text: vary(text, DRAFT_OK),
+        draft: {
+          type: "add", id: uid(), kind, title, amount: amount.poisha, categoryId: category.id,
+          walletId: wallet?.id ?? null, date, paid: !isDue, party: isDue ? title : null,
+          summary: isDue ? "নতুন বাকি" : kind === "expense" ? "নতুন খরচ" : "নতুন আয়",
+          lines: [
+            ["ধরন", isDue ? (kind === "expense" ? "বাকি (দিতে হবে)" : "বাকি (পাবেন)") : kind === "expense" ? "খরচ" : "আয়"],
+            ["শিরোনাম", title], ["পরিমাণ", formatMoney(amount.poisha)],
+            ["ক্যাটাগরি", category.name], ["তারিখ", formatDate(date)],
+            isDue ? ["অবস্থা", "বাকি (এখনো মেটেনি)"] : ["ওয়ালেট", wallet!.name],
+          ],
+        },
+      };
+    }
+  }
 }
