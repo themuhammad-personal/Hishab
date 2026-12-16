@@ -1,0 +1,44 @@
+diff --git a/app/src/main/java/com/hishab/app/ai/LocalAssistant.kt b/app/src/main/java/com/hishab/app/ai/LocalAssistant.kt
+index 9f3d3f9..e93aabc 100644
+--- a/app/src/main/java/com/hishab/app/ai/LocalAssistant.kt
++++ b/app/src/main/java/com/hishab/app/ai/LocalAssistant.kt
+@@ -49,6 +49,11 @@ data class AssistantReply(val text: String, val draft: AssistantDraft? = null)
+  * of a guess. The ViewModel must consume a draft exactly once before any confirmed mutation.
+  */
+ class LocalAssistant {
++    private companion object {
++        // Whole-word matching: "বাদাম" must not trigger delete (বাদ), "পাবনা" must not mean due (পাব).
++        val WORD_RE = Regex("[\\p{L}\\p{M}\\p{N}]+")
++    }
++
+     fun parse(
+         input: String,
+         categories: List<CategoryEntity>,
+@@ -69,8 +74,9 @@ class LocalAssistant {
+         val activeWallets = wallets.filter { !it.archived }
+         val activeCategories = categories.filter { !it.archived }
+         val activeTransactions = transactions.filter { it.deletedAt == null }
+-        val isPay = listOf("পরিশোধ", "পেমেন্ট", "paid", "pay", "শোধ").any { lower.contains(it) }
+-        val isDelete = listOf("মুছে", "মুছুন", "delete", "remove", "বাদ").any { lower.contains(it) }
++        val words = WORD_RE.findAll(lower).map { it.value }.toSet()
++        val isPay = listOf("পরিশোধ", "পেমেন্ট", "paid", "pay", "repay", "শোধ").any { it in words }
++        val isDelete = listOf("মুছে", "মুছুন", "মুছো", "delete", "remove", "বাদ").any { it in words }
+ 
+         if (isDelete) {
+             val candidates = activeTransactions.filter { matchesTransaction(text, it) }
+@@ -116,13 +122,13 @@ class LocalAssistant {
+         }
+ 
+         if (amount == null || amount <= 0) return AssistantReply("টাকার পরিমাণ বুঝতে পারিনি। একটি পরিমাণ লিখুন, যেমন: আজ বাজারে ৫০০ টাকা খরচ।")
+-        val kind = if (listOf("আয়", "আয়ের", "income", "বেতন", "salary", "পেলাম", "received").any { lower.contains(it) }) EntryKind.INCOME else EntryKind.EXPENSE
++        val kind = if (listOf("আয়", "আয়ের", "income", "বেতন", "salary", "পেলাম", "received", "পেয়েছি").any { it in words }) EntryKind.INCOME else EntryKind.EXPENSE
+         val kindCategories = activeCategories.filter { it.kind == kind }
+         val categoryMatches = kindCategories.filter { text.contains(it.name, true) || matchesCategoryAlias(lower, it.name) }.distinctBy { it.id }
+         if (categoryMatches.size > 1) return AssistantReply("একাধিক ক্যাটাগরি মিলেছে: ${categoryMatches.joinToString { it.name }}। কোন ক্যাটাগরি ব্যবহার করব স্পষ্ট করে লিখুন।")
+         val category = categoryMatches.singleOrNull() ?: kindCategories.singleOrNull()
+             ?: return AssistantReply("ক্যাটাগরি নিশ্চিতভাবে চিহ্নিত করতে পারিনি। ক্যাটাগরির নাম লিখুন বা লেনদেন ফর্ম থেকে নির্বাচন করুন।")
+-        val paid = !listOf("বাকি", "বাকিতে", "due", "unpaid", "পাব", "দেব").any { lower.contains(it) }
++        val paid = !listOf("বাকি", "বাকিতে", "due", "unpaid", "পাব", "দেব").any { it in words }
+         if (paid && wallet == null) return AssistantReply("কোন ওয়ালেট ব্যবহার করব? ${walletPrompt(activeWallets)}")
+         val title = buildTitle(text, category.name)
+         val lines = listOf(

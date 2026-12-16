@@ -1,0 +1,68 @@
+import type { Category, Ledger, Wallet } from "./types";
+
+export function uid(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+export const PALETTE = [
+  "#145443", "#2F628A", "#C99B48", "#A83E3E", "#6B5B95", "#3D7A5F",
+  "#B5651D", "#4A6FA5", "#8A4F7D", "#5B6B3A", "#C0584A", "#37474F",
+];
+
+export function defaultWallets(): Wallet[] {
+  const ts = Date.now();
+  const mk = (name: string, type: Wallet["type"], color: string): Wallet => ({
+    id: uid(), name, type, openingPoisha: 0, color, archived: false, createdAt: ts, updatedAt: ts,
+  });
+  return [mk("নগদ টাকা", "cash", "#145443"), mk("বিকাশ", "bkash", "#A83E3E"), mk("ব্যাংক হিসাব", "bank", "#2F628A")];
+}
+
+export function defaultCategories(): Category[] {
+  const ts = Date.now();
+  const rows: [string, Category["kind"], string, string][] = [
+    ["বেতন", "income", "bank", "#145443"],
+    ["ব্যবসা ও ফ্রিল্যান্স", "income", "briefcase", "#2F628A"],
+    ["উপহার ও অন্যান্য আয়", "income", "gift", "#C99B48"],
+    ["বাজার সদাই", "expense", "basket", "#B5651D"],
+    ["মাছ ও মাংস", "expense", "utensils", "#A83E3E"],
+    ["যাতায়াত ও ভাড়া", "expense", "bus", "#4A6FA5"],
+    ["মাসিক বিল", "expense", "bolt", "#C99B48"],
+    ["মোবাইল ও ইন্টারনেট", "expense", "phone", "#6B5B95"],
+    ["স্বাস্থ্য", "expense", "heart", "#C0584A"],
+    ["শিক্ষা", "expense", "book", "#3D7A5F"],
+    ["পোশাক", "expense", "shirt", "#8A4F7D"],
+    ["বিনোদন", "expense", "tv", "#37474F"],
+    ["দোকান বাকি", "expense", "receipt", "#A83E3E"],
+    ["অন্যান্য", "expense", "tag", "#5B6B3A"],
+  ];
+  return rows.map(([name, kind, icon, color], i) => ({
+    id: uid(), name, kind, icon, color, sortOrder: i, archived: false, createdAt: ts, updatedAt: ts,
+  }));
+}
+
+export function emptyLedger(): Ledger {
+  return {
+    schema: 1,
+    wallets: defaultWallets(),
+    categories: defaultCategories(),
+    transactions: [],
+    payments: [],
+    transfers: [],
+    todos: [],
+    budgets: [],
+    categoryBudgets: [],
+    updatedAt: Date.now(),
+  };
+}
+
+export const WALLET_TYPES: { value: Wallet["type"]; label: string; icon: string; color: string }[] = [
+  { value: "cash", label: "নগদ টাকা", icon: "banknote", color: "#145443" },
+  { value: "bkash", label: "বিকাশ", icon: "smartphone", color: "#A83E3E" },
+  { value: "nagad", label: "নগদ (মোবাইল)", icon: "smartphone", color: "#C99B48" },
+  { value: "rocket", label: "রকেট", icon: "smartphone", color: "#6B5B95" },
+  { value: "bank", label: "ব্যাংক", icon: "bank", color: "#2F628A" },
+  { value: "custom", label: "অন্য", icon: "wallet", color: "#37474F" },
+];
+
+export const UNITS = ["কেজি", "গ্রাম", "লিটার", "পিস", "হালি", "ডজন", "প্যাকেট", "বোতল"];

@@ -1,0 +1,505 @@
+"use client";
+
+import { useState } from "react";
+import { itemInsights, remainingOf } from "@/lib/accounting";
+import { dueIcs, downloadText } from "@/lib/csv";
+import { PALETTE, UNITS, WALLET_TYPES } from "@/lib/defaults";
+import { formatDate, monthLabel, todayISO } from "@/lib/dates";
+import { formatMoney, formatNumber, formatQuantity, parseQuantity, parseTaka, poishaToInput, milliToInput } from "@/lib/money";
+import { useApp } from "@/lib/store";
+import type { Kind, Priority, WalletType } from "@/lib/types";
+import { EntrySheet } from "./EntrySheet";
+import { CATEGORY_ICONS, Icon } from "./Icon";
+import { Button, CategoryBadge, ChipRow, Field, MoneyInput, Money, Segmented, Select, Sheet, TextArea, TextInput, cx } from "./ui";
+
+/* ============ dispatcher ============ */
+export function Sheets({ onNavigate }: { onNavigate?: (href: string) => void }) {
+  void onNavigate;
+  const { sheet } = useApp();
+  if (!sheet) return null;
+  switch (sheet.type) {
+    case "entry":
+      return <EntrySheet key={`${sheet.txId ?? "new"}-${sheet.todoId ?? ""}-${sheet.direction ?? ""}-${sheet.kind ?? ""}`} sheet={sheet} />;
+    case "pay":
+      return <PaySheet key={sheet.txId} txId={sheet.txId} />;
+    case "history":
+      return <HistorySheet key={sheet.txId} txId={sheet.txId} />;
+    case "transfer":
+      return <TransferSheet from={sheet.from} />;
+    case "wallet":
+      return <WalletSheet key={sheet.id ?? "new"} id={sheet.id} />;
+    case "category":
+      return <CategorySheet key={sheet.id ?? sheet.kind ?? "new"} id={sheet.id} kind={sheet.kind} />;
+    case "todo":
+      return <TodoSheet key={sheet.id ?? "new"} id={sheet.id} />;
+    case "budget":
+      return <BudgetSheet key={`${sheet.monthKey}-${sheet.categoryId ?? "all"}`} monthKey={sheet.monthKey} categoryId={sheet.categoryId} />;
+    case "insight":
+      return <InsightSheet categoryId={sheet.categoryId} />;
+  }
+}
+
+/* ============ pay a due ============ */
+function PaySheet({ txId }: { txId: string }) {
+  const app = useApp();
+  const { ledger, derived, closeSheet } = app;
+  const tx = derived.txById.get(txId);
+  const wallets = ledger.wallets.filter((w) => !w.archived);
+  const remaining = tx ? remainingOf(derived, tx) : 0;
+  const [amountText, setAmountText] = useState(poishaToInput(remaining));
+  const [walletId, setWalletId] = useState(wallets[0]?.id ?? "");
+  const [date, setDate] = useState(todayISO());
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!tx) return null;
+  const income = tx.kind === "income";
+  const amount = parseTaka(amountText) ?? 0;
+  const valid = amount > 0 && amount <= remaining;
+  const bal = derived.balances.get(walletId) ?? 0;
+  const afterBal = bal + (income ? amount : -amount);
+
+  const submit = () => {
+    const r = app.addPayment({ txId, walletId, amount, date, note });
+    if (!r.ok) return setError(r.error);
+    localStorage.setItem("hishab:last-wallet", walletId);
+    app.toast(income ? "প্রাপ্তি যোগ হয়েছে" : "পরিশোধ যোগ হয়েছে", { tone: "success" });
+    closeSheet();
+  };
+
+  return (
+    <Sheet
+      title={income ? "টাকা পেলাম" : "বাকি পরিশোধ"}
+      subtitle={`${tx.party || tx.title} · মূল ${formatMoney(tx.amount)}`}
+      onClose={closeSheet}
+      footer={<Button full icon="check" disabled={!valid || !walletId} onClick={submit}>{income ? "প্রাপ্তি নিশ্চিত করুন" : "পরিশোধ নিশ্চিত করুন"}</Button>}
+    >
+      <div className="space-y-5">
+        {error && <p role="alert" className="rounded-xl bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        <Field label={income ? "কত পেলেন" : "কত পরিশোধ করছেন"} error={amount > remaining ? `বাকি আছে মাত্র ${formatMoney(remaining)}` : null}>
+          <MoneyInput value={amountText} onChange={(e) => setAmountText(e.target.value)} className="!h-14 text-[24px]" invalid={amount > remaining} />
+        </Field>
+        <div className="-mt-2 flex gap-2">
+          <Button type="button" variant="soft" size="sm" onClick={() => setAmountText(poishaToInput(remaining))}>পুরোটা</Button>
+          {remaining >= 200 && <Button type="button" variant="soft" size="sm" onClick={() => setAmountText(poishaToInput(Math.floor(remaining / 2)))}>অর্ধেক</Button>}
+        </div>
+        <Field label={income ? "কোন ওয়ালেটে জমা" : "কোন ওয়ালেট থেকে"}>
+          <Select value={walletId} onChange={(e) => setWalletId(e.target.value)}>
+            {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} · {formatMoney(derived.balances.get(w.id) ?? 0)}</option>)}
+          </Select>
+        </Field>
+        <Field label="তারিখ"><TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} className="num" /></Field>
+        <Field label="নোট (ঐচ্ছিক)"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} /></Field>
+
+        <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
+          <p className="border-b border-line bg-surface2 px-4 py-2 text-[12.5px] font-bold tracking-wide text-muted">আগে → পরে</p>
+          {[
+            ["বাকি", remaining, Math.max(remaining - amount, 0)],
+            ["ওয়ালেট", bal, afterBal],
+          ].map(([label, a, b]) => (
+            <div key={String(label)} className="flex items-center justify-between px-4 py-3 text-[15px]">
+              <span className="text-muted">{label}</span>
+              <span className="num flex items-center gap-2 font-semibold">
+                {formatMoney(a as number)} <Icon name="chevron-right" size={14} className="text-muted" />
+                <span className={cx(label === "ওয়ালেট" && afterBal < 0 && "text-rose")}>{formatMoney(valid || amount === 0 ? (b as number) : (a as number))}</span>
+              </span>
+            </div>
+          ))}
+          <p className="border-t border-line px-4 py-2.5 text-[13px] text-muted">মাসের {income ? "আয়" : "খরচ"} অপরিবর্তিত থাকবে — এটি নতুন {income ? "আয়" : "খরচ"} নয়।</p>
+        </div>
+        {!income && valid && afterBal < 0 && (
+          <p className="rounded-xl bg-goldsoft px-4 py-3 text-[13.5px] font-medium text-goldink">এই ওয়ালেটে এত টাকা নেই; ব্যালেন্স ঋণাত্মক হয়ে যাবে। চাইলে আগে স্থানান্তর করে নিন।</p>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ============ payment history ============ */
+function HistorySheet({ txId }: { txId: string }) {
+  const app = useApp();
+  const { derived, ledger, closeSheet } = app;
+  const tx = derived.txById.get(txId);
+  if (!tx) return null;
+  const pays = [...(derived.paymentsByTx.get(txId) ?? [])].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  const wname = (id: string) => ledger.wallets.find((w) => w.id === id)?.name ?? "—";
+  const remaining = remainingOf(derived, tx);
+  const income = tx.kind === "income";
+  return (
+    <Sheet title="পরিশোধের ইতিহাস" subtitle={`${tx.party || tx.title} · ${formatDate(tx.date)}`} onClose={closeSheet}>
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {[["মূল", tx.amount, ""], [income ? "পেয়েছেন" : "দিয়েছেন", tx.amount - remaining, "text-primary"], ["বাকি", remaining, remaining ? "text-rose" : ""]].map(([l, v, c]) => (
+            <div key={String(l)} className="rounded-2xl bg-surface2 px-2 py-3">
+              <p className="text-[12px] text-muted">{l}</p>
+              <p className={cx("num text-[17px] font-bold", c as string)}>{formatMoney(v as number)}</p>
+            </div>
+          ))}
+        </div>
+        {pays.length === 0 ? (
+          <p className="py-8 text-center text-[14.5px] text-muted">এখনো কোনো পরিশোধ হয়নি।</p>
+        ) : (
+          <ul className="divide-y divide-line rounded-[20px] border border-line bg-surface">
+            {pays.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-primarysoft text-primary"><Icon name="check" size={18} /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="num text-[16px] font-bold">{formatMoney(p.amount)}</p>
+                  <p className="truncate text-[13px] text-muted">{formatDate(p.date)} · {wname(p.walletId)}{p.note ? ` · ${p.note}` : ""}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="এই পরিশোধ বাতিল"
+                  className="grid h-11 w-11 place-items-center rounded-full text-rose hover:bg-rosesoft"
+                  onClick={() => app.askConfirm({
+                    title: "পরিশোধটি বাতিল করবেন?",
+                    body: `${formatMoney(p.amount)} আবার বাকিতে ফিরে যাবে এবং ${wname(p.walletId)}-এর ব্যালেন্স আগের অবস্থায় আসবে।`,
+                    confirmLabel: "বাতিল করুন", danger: true,
+                    onConfirm: () => app.deletePayment(p.id),
+                  })}
+                >
+                  <Icon name="undo" size={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {tx.dueDate && remaining > 0 && (
+          <Button
+            variant="outline" full icon="calendar"
+            onClick={() => downloadText(`hishab-due-${tx.dueDate}.ics`, "text/calendar", dueIcs(`${income ? "পাওনা আদায়" : "বাকি পরিশোধ"}: ${tx.party || tx.title}`, tx.dueDate!, `বাকি ${formatMoney(remaining)} — হিসাব অ্যাপ`))}
+          >
+            ক্যালেন্ডারে রিমাইন্ডার যোগ করুন
+          </Button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ============ transfer ============ */
+function TransferSheet({ from }: { from?: string }) {
+  const app = useApp();
+  const { ledger, derived, closeSheet } = app;
+  const wallets = ledger.wallets.filter((w) => !w.archived);
+  const [fromId, setFromId] = useState(from ?? wallets[0]?.id ?? "");
+  const [toId, setToId] = useState(wallets.find((w) => w.id !== (from ?? wallets[0]?.id))?.id ?? "");
+  const [amountText, setAmountText] = useState("");
+  const [date, setDate] = useState(todayISO());
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const amount = parseTaka(amountText) ?? 0;
+  const fromBal = derived.balances.get(fromId) ?? 0;
+  const toBal = derived.balances.get(toId) ?? 0;
+
+  const submit = () => {
+    if (!amount) return setError("পরিমাণ লিখুন");
+    const r = app.addTransfer({ fromWalletId: fromId, toWalletId: toId, amount, date, note });
+    if (!r.ok) return setError(r.error);
+    app.toast("স্থানান্তর সম্পন্ন", { tone: "success" });
+    closeSheet();
+  };
+
+  return (
+    <Sheet title="ওয়ালেট স্থানান্তর" subtitle="আয় বা খরচ নয় — মোট ব্যালেন্স অপরিবর্তিত থাকে" onClose={closeSheet}
+      footer={<Button full icon="swap" onClick={submit} disabled={!amount || fromId === toId}>স্থানান্তর করুন</Button>}>
+      <div className="space-y-5">
+        {error && <p role="alert" className="rounded-xl bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        <Field label="কোথা থেকে">
+          <Select value={fromId} onChange={(e) => setFromId(e.target.value)}>
+            {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} · {formatMoney(derived.balances.get(w.id) ?? 0)}</option>)}
+          </Select>
+        </Field>
+        <Field label="কোথায়" error={fromId === toId ? "দুটি আলাদা ওয়ালেট বেছে নিন" : null}>
+          <Select value={toId} onChange={(e) => setToId(e.target.value)}>
+            <option value="">— বেছে নিন —</option>
+            {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} · {formatMoney(derived.balances.get(w.id) ?? 0)}</option>)}
+          </Select>
+        </Field>
+        <Field label="পরিমাণ"><MoneyInput value={amountText} onChange={(e) => setAmountText(e.target.value)} className="!h-14 text-[24px]" placeholder="০" /></Field>
+        <Field label="তারিখ"><TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} className="num" /></Field>
+        <Field label="নোট (ঐচ্ছিক)"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} /></Field>
+        {amount > 0 && toId && (
+          <div className="rounded-[18px] border border-line bg-surface p-4 text-[14.5px]">
+            <p className="num flex justify-between"><span className="text-muted">{wallets.find((w) => w.id === fromId)?.name}</span><span className={cx("font-semibold", fromBal - amount < 0 && "text-rose")}>{formatMoney(fromBal)} → {formatMoney(fromBal - amount)}</span></p>
+            <p className="num mt-1.5 flex justify-between"><span className="text-muted">{wallets.find((w) => w.id === toId)?.name}</span><span className="font-semibold">{formatMoney(toBal)} → {formatMoney(toBal + amount)}</span></p>
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ============ wallet ============ */
+function WalletSheet({ id }: { id?: string }) {
+  const app = useApp();
+  const w = id ? app.ledger.wallets.find((x) => x.id === id) : undefined;
+  const [name, setName] = useState(w?.name ?? "");
+  const [type, setType] = useState<WalletType>(w?.type ?? "cash");
+  const [opening, setOpening] = useState(w ? poishaToInput(w.openingPoisha) : "");
+  const [color, setColor] = useState(w?.color ?? PALETTE[0]);
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    const o = opening.trim() ? parseTaka(opening) : 0;
+    if (o === null) return setError("প্রারম্ভিক ব্যালেন্স সঠিক নয়");
+    const r = app.saveWallet({ id, name, type, openingPoisha: o, color });
+    if (!r.ok) return setError(r.error);
+    app.toast(id ? "ওয়ালেট হালনাগাদ হয়েছে" : "ওয়ালেট যোগ হয়েছে", { tone: "success" });
+    app.closeSheet();
+  };
+  return (
+    <Sheet
+      title={id ? "ওয়ালেট সম্পাদনা" : "নতুন ওয়ালেট"}
+      onClose={app.closeSheet}
+      footer={
+        <div className="flex gap-3">
+          {id && (
+            <Button
+              variant="outline" className="w-32"
+              onClick={() => {
+                const r = app.setWalletArchived(id, true);
+                if (!r.ok) return setError(r.error);
+                app.toast("ওয়ালেট আর্কাইভ হয়েছে");
+                app.closeSheet();
+              }}
+            >আর্কাইভ</Button>
+          )}
+          <Button full icon="check" onClick={submit}>সংরক্ষণ করুন</Button>
+        </div>
+      }
+    >
+      <div className="space-y-5">
+        {error && <p role="alert" className="rounded-xl bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        <Field label="ধরন">
+          <ChipRow value={type} onChange={(v) => { setType(v); if (!id && !name) setColor(WALLET_TYPES.find((t) => t.value === v)!.color); }} options={WALLET_TYPES.map((t) => ({ value: t.value, label: t.label, icon: t.icon }))} />
+        </Field>
+        <Field label="নাম"><TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="যেমন: বিকাশ (ব্যক্তিগত)" /></Field>
+        <Field label="প্রারম্ভিক ব্যালেন্স" hint="ব্যবহার শুরুর সময় এই ওয়ালেটে যত টাকা ছিল">
+          <MoneyInput value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="০" />
+        </Field>
+        <Field label="রং"><ColorPicker value={color} onChange={setColor} /></Field>
+      </div>
+    </Sheet>
+  );
+}
+
+export function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      {PALETTE.map((c) => (
+        <button key={c} type="button" aria-label={`রং ${c}`} aria-pressed={value === c} onClick={() => onChange(c)}
+          className={cx("grid h-11 w-11 place-items-center rounded-full border-2 transition active:scale-90", value === c ? "border-ink" : "border-transparent")} style={{ background: c }}>
+          {value === c && <Icon name="check" size={18} className="text-white" strokeWidth={2.6} />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ============ category ============ */
+function CategorySheet({ id, kind: k }: { id?: string; kind?: Kind }) {
+  const app = useApp();
+  const c = id ? app.ledger.categories.find((x) => x.id === id) : undefined;
+  const [kind, setKind] = useState<Kind>(c?.kind ?? k ?? "expense");
+  const [name, setName] = useState(c?.name ?? "");
+  const [icon, setIcon] = useState(c?.icon ?? "tag");
+  const [color, setColor] = useState(c?.color ?? PALETTE[0]);
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    const r = app.saveCategory({ id, name, kind, color, icon });
+    if (!r.ok) return setError(r.error);
+    app.toast(id ? "ক্যাটাগরি হালনাগাদ হয়েছে" : "ক্যাটাগরি যোগ হয়েছে", { tone: "success" });
+    app.closeSheet();
+  };
+  return (
+    <Sheet title={id ? "ক্যাটাগরি সম্পাদনা" : "নতুন ক্যাটাগরি"} onClose={app.closeSheet} footer={<Button full icon="check" onClick={submit}>সংরক্ষণ করুন</Button>}>
+      <div className="space-y-5">
+        {error && <p role="alert" className="rounded-xl bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        <div className="flex items-center gap-3 rounded-[20px] border border-line bg-surface p-3">
+          <CategoryBadge color={color} icon={icon} size={56} />
+          <p className="text-[18px] font-bold">{name || "ক্যাটাগরির নাম"}</p>
+        </div>
+        {!id && <Segmented value={kind} onChange={setKind} options={[{ value: "expense", label: "খরচ" }, { value: "income", label: "আয়" }]} />}
+        <Field label="নাম"><TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></Field>
+        <Field label="আইকন">
+          <div className="grid grid-cols-6 gap-2">
+            {CATEGORY_ICONS.map((i) => (
+              <button key={i} type="button" aria-label={i} aria-pressed={icon === i} onClick={() => setIcon(i)}
+                className={cx("grid h-12 place-items-center rounded-[14px] border transition active:scale-90", icon === i ? "border-primary bg-primarysoft text-primary" : "border-line bg-surface text-muted hover:text-ink")}>
+                <Icon name={i} size={21} />
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="রং"><ColorPicker value={color} onChange={setColor} /></Field>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ============ shopping todo ============ */
+function TodoSheet({ id }: { id?: string }) {
+  const app = useApp();
+  const t = id ? app.ledger.todos.find((x) => x.id === id) : undefined;
+  const cats = app.ledger.categories.filter((c) => c.kind === "expense" && (!c.archived || c.id === t?.categoryId));
+  const [title, setTitle] = useState(t?.title ?? "");
+  const [qty, setQty] = useState(milliToInput(t?.qtyMilli));
+  const [unit, setUnit] = useState(t?.unit ?? "");
+  const [estimate, setEstimate] = useState(poishaToInput(t?.estimate));
+  const [categoryId, setCategoryId] = useState(t?.categoryId ?? cats[0]?.id ?? "");
+  const [priority, setPriority] = useState<Priority>(t?.priority ?? "normal");
+  const [dueDate, setDueDate] = useState(t?.dueDate ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    const q = qty.trim() ? parseQuantity(qty) : null;
+    if (qty.trim() && q === null) return setError("পরিমাণ সঠিক নয়");
+    const e = estimate.trim() ? parseTaka(estimate) : null;
+    if (estimate.trim() && e === null) return setError("আনুমানিক দাম সঠিক নয়");
+    const r = app.saveTodo({ id, title, qtyMilli: q, unit, estimate: e, categoryId, priority, dueDate: dueDate || null });
+    if (!r.ok) return setError(r.error);
+    app.toast(id ? "আইটেম হালনাগাদ হয়েছে" : "তালিকায় যোগ হয়েছে", { tone: "success" });
+    app.closeSheet();
+  };
+  return (
+    <Sheet title={id ? "আইটেম সম্পাদনা" : "কেনার তালিকায় যোগ"} onClose={app.closeSheet} footer={<Button full icon="check" onClick={submit}>সংরক্ষণ করুন</Button>}>
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        {error && <p role="alert" className="rounded-xl bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
+        <Field label="কী কিনতে হবে"><TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="যেমন: মসুর ডাল" /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="পরিমাণ"><TextInput inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="২" className="num" /></Field>
+          <Field label="একক"><Select value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">—</option>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select></Field>
+        </div>
+        <Field label="আনুমানিক মোট দাম"><MoneyInput value={estimate} onChange={(e) => setEstimate(e.target.value)} placeholder="০" /></Field>
+        <Field label="অগ্রাধিকার">
+          <Segmented value={priority} onChange={setPriority} options={[{ value: "low", label: "কম" }, { value: "normal", label: "সাধারণ" }, { value: "high", label: "জরুরি" }]} />
+        </Field>
+        <Field label="ক্যাটাগরি">
+          <ChipRow value={categoryId} onChange={setCategoryId} options={cats.map((c) => ({ value: c.id, label: c.name, icon: c.icon, color: c.color }))} />
+        </Field>
+        <Field label="কবের মধ্যে (ঐচ্ছিক)"><TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="num" /></Field>
+        <button type="submit" className="sr-only">সংরক্ষণ</button>
+      </form>
+    </Sheet>
+  );
+}
+
+/* ============ budget ============ */
+function BudgetSheet({ monthKey, categoryId }: { monthKey: string; categoryId?: string }) {
+  const app = useApp();
+  const cat = categoryId ? app.ledger.categories.find((c) => c.id === categoryId) : undefined;
+  const existing = categoryId
+    ? app.ledger.categoryBudgets.find((b) => b.monthKey === monthKey && b.categoryId === categoryId)?.limit
+    : app.ledger.budgets.find((b) => b.monthKey === monthKey)?.limit;
+  const [text, setText] = useState(poishaToInput(existing));
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    const v = parseTaka(text);
+    if (!v || v <= 0) return setError("সীমা শূন্যের বেশি হতে হবে");
+    if (categoryId) app.setCategoryBudget(monthKey, categoryId, v);
+    else app.setBudget(monthKey, v);
+    app.toast("বাজেট সংরক্ষিত", { tone: "success" });
+    app.closeSheet();
+  };
+  const remove = () => {
+    if (categoryId) app.setCategoryBudget(monthKey, categoryId, 0);
+    else app.setBudget(monthKey, 0);
+    app.toast("বাজেট সরানো হয়েছে");
+    app.closeSheet();
+  };
+  return (
+    <Sheet title={cat ? `${cat.name}-এর বাজেট` : "মাসিক বাজেট"} subtitle={monthLabel(monthKey)} onClose={app.closeSheet}
+      footer={<div className="flex gap-3">{existing ? <Button variant="outline" onClick={remove} className="w-28 !text-rose">সরান</Button> : null}<Button full icon="check" onClick={submit}>সংরক্ষণ করুন</Button></div>}>
+      <div className="space-y-4">
+        <Field label="সীমা" error={error} hint="৮০% ও ১০০%-এ সতর্ক করা হবে; খরচ আটকানো হবে না। বাকিসহ মোট খরচ ধরা হয়।">
+          <MoneyInput value={text} onChange={(e) => setText(e.target.value)} className="!h-14 text-[24px]" placeholder="০" />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          {[10000, 20000, 30000, 50000].map((v) => (
+            <Button key={v} type="button" size="sm" variant="soft" onClick={() => setText(String(v))}>{formatMoney(v * 100)}</Button>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ============ item insight ============ */
+function InsightSheet({ categoryId }: { categoryId: string }) {
+  const { derived, month, closeSheet } = useApp();
+  const cat = derived.catById.get(categoryId);
+  const rows = itemInsights(derived, categoryId, month);
+  const total = rows.reduce((s, r) => s + r.amount, 0);
+  return (
+    <Sheet title={cat?.name ?? "ক্যাটাগরি"} subtitle={`${monthLabel(month)} · আইটেম অনুযায়ী`} onClose={closeSheet}>
+      {rows.length === 0 ? <p className="py-10 text-center text-muted">এই মাসে কোনো লেনদেন নেই।</p> : (
+        <ul className="divide-y divide-line rounded-[20px] border border-line bg-surface">
+          {rows.map((r) => (
+            <li key={r.title} className="px-4 py-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="truncate text-[16px] font-semibold">{r.title}</p>
+                <Money value={r.amount} className="text-[16px] font-bold" />
+              </div>
+              <div className="mt-0.5 flex justify-between text-[13px] text-muted">
+                <span>{formatNumber(r.count)} বার · গড় {formatMoney(r.average)}</span>
+                <span className="num">{formatNumber(Math.round((r.amount * 100) / total))}%</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Sheet>
+  );
+}
+
+/* ============ confirm dialog ============ */
+export function ConfirmDialog() {
+  const { confirmState, closeConfirm } = useApp();
+  const [typed, setTyped] = useState("");
+  if (!confirmState) return null;
+  const c = confirmState;
+  const locked = c.typeToConfirm ? typed.trim() !== c.typeToConfirm : false;
+  const close = () => { setTyped(""); closeConfirm(); };
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center p-5">
+      <div className="anim-fade absolute inset-0 bg-[var(--scrim)]" onClick={close} />
+      <div role="alertdialog" aria-modal="true" aria-label={c.title} className="anim-pop relative w-full max-w-sm rounded-[26px] bg-paper p-6 shadow-2xl">
+        <span className={cx("mb-3 grid h-12 w-12 place-items-center rounded-2xl", c.danger ? "bg-rosesoft text-rose" : "bg-primarysoft text-primary")}>
+          <Icon name={c.danger ? "alert" : "info"} />
+        </span>
+        <h2 className="text-[20px] font-bold leading-snug">{c.title}</h2>
+        {c.body && <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">{c.body}</p>}
+        {c.typeToConfirm && (
+          <div className="mt-4">
+            <Field label={`নিশ্চিত করতে “${c.typeToConfirm}” লিখুন`}><TextInput value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus /></Field>
+          </div>
+        )}
+        <div className="mt-6 flex gap-3">
+          <Button variant="outline" full onClick={close}>থাক</Button>
+          <Button variant={c.danger ? "danger" : "primary"} full disabled={locked} onClick={() => { const f = c.onConfirm; close(); f(); }}>{c.confirmLabel ?? "নিশ্চিত"}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============ toasts ============ */
+export function Toasts() {
+  const { toasts, dismissToast } = useApp();
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4 lg:pl-[272px]" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={cx("anim-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-[16px] py-2.5 pl-4 pr-2 text-[14.5px] font-medium shadow-xl",
+          t.tone === "error" ? "bg-rose text-paper" : "bg-ink text-paper")}>
+          {t.tone === "success" && <Icon name="check" size={18} />}
+          <span className="flex-1 py-1">{t.message}</span>
+          {t.action && (
+            <button type="button" className="h-10 rounded-xl px-3 font-bold text-gold hover:bg-white/10" style={{ color: "var(--gold)" }}
+              onClick={() => { t.action!.run(); dismissToast(t.id); }}>{t.action.label}</button>
+          )}
+          <button type="button" aria-label="বন্ধ" className="grid h-10 w-10 place-items-center rounded-xl opacity-70 hover:bg-white/10" onClick={() => dismissToast(t.id)}><Icon name="close" size={16} /></button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+void formatQuantity;

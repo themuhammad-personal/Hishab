@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f7f8f3;
+  --surface: #ffffff;
+  --surface2: #eef2ea;
+  --ink: #182c24;
+  --muted: #5f6f65;
+  --line: #dfe6dc;
+  --primary: #145443;
+  --onprimary: #ffffff;
+  --primarysoft: #e2eee6;
+  --gold: #c99b48;
+  --goldsoft: #f7ebd4;
+  --goldink: #7a5518;
+  --rose: #a83e3e;
+  --rosesoft: #fbeaea;
+  --blue: #2f628a;
+  --bluesoft: #e6eef5;
+  --shadow: 0 1px 0 rgba(24, 44, 36, 0.04), 0 8px 24px -12px rgba(24, 44, 36, 0.14);
+  --scrim: rgba(16, 28, 23, 0.46);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #101c17;
+  --surface: #18271f;
+  --surface2: #21342a;
+  --ink: #eff4eb;
+  --muted: #b0c1b6;
+  --line: #31463a;
+  --primary: #8ed4af;
+  --onprimary: #10261b;
+  --primarysoft: #243e30;
+  --gold: #e0b86b;
+  --goldsoft: #3a3020;
+  --goldink: #f0d49a;
+  --rose: #f0a3a3;
+  --rosesoft: #3e2929;
+  --blue: #a7c8e4;
+  --bluesoft: #263744;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+  --scrim: rgba(0, 0, 0, 0.62);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-hind), "Noto Sans Bengali", system-ui, sans-serif;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-onprimary: var(--onprimary);
+  --color-primarysoft: var(--primarysoft);
+  --color-gold: var(--gold);
+  --color-goldsoft: var(--goldsoft);
+  --color-goldink: var(--goldink);
+  --color-rose: var(--rose);
+  --color-rosesoft: var(--rosesoft);
+  --color-blue: var(--blue);
+  --color-bluesoft: var(--bluesoft);
+  --shadow-card: var(--shadow);
+}
+
+html {
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-hind), "Noto Sans Bengali", system-ui, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+::selection {
+  background: var(--primarysoft);
+  color: var(--ink);
+}
+
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+button, a, [role="button"] {
+  touch-action: manipulation;
+}
+
+/* ledger ruling on the hero card — a nod to the paper khata */
+.ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    rgba(255, 255, 255, 0.055) 31px,
+    rgba(255, 255, 255, 0.055) 32px
+  );
+}
+
+/* In dark mode "primary" is a light mint, so the hero card keeps a deep emerald fill with light text. */
+[data-theme="dark"] .hero {
+  background-color: #1d4a3a;
+  --onprimary: #eff4eb;
+  --primarysoft: rgba(255, 255, 255, 0.14);
+  --primary: #1d4a3a;
+}
+
+.hair {
+  border-color: var(--line);
+}
+
+.safe-b {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* ---------- motion ---------- */
+@keyframes sheet-up {
+  from { transform: translateY(28px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes pop-in {
+  from { transform: scale(0.96) translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-right {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes toast-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes rise {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes shimmer {
+  0% { background-position: -200px 0; }
+  100% { background-position: 200px 0; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.anim-sheet { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-pop { animation: pop-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-fade { animation: fade-in 0.2s ease both; }
+.anim-drawer { animation: slide-right 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-toast { animation: toast-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-grow-x { transform-origin: left center; animation: grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-grow-y { transform-origin: bottom center; animation: grow-y 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-rise { animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.skeleton {
+  background: linear-gradient(90deg, var(--surface2) 0, var(--line) 100px, var(--surface2) 200px);
+  background-size: 400px 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+input[type="date"] {
+  min-height: 3rem;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.65;
+}
+
+/* number inputs without spinners */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@media print {
+  .no-print { display: none !important; }
+}
