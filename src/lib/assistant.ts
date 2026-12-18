@@ -62,6 +62,9 @@ type DraftBase =
       qtyMilli?: number | null; unit?: string | null;
       summary: string; lines: DraftLine[] }
   | { type: "todo-toggle"; id: string; todoId: string; done: boolean; summary: string; lines: DraftLine[] }
+  | { type: "todo-edit"; id: string; todoId: string;
+      patch: { title?: string; estimate?: number | null; qtyMilli?: number | null; unit?: string | null; priority?: Priority; dueDate?: string | null };
+      summary: string; lines: DraftLine[] }
   | { type: "todo-delete"; id: string; todoId: string; summary: string; lines: DraftLine[] }
   | { type: "wallet-save"; id: string; walletId?: string; name: string; walletType: WalletType;
       openingPoisha: number; color: string; summary: string; lines: DraftLine[] }

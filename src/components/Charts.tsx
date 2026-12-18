@@ -1,5 +1,6 @@
 import { formatCompact, formatMoney, formatNumber } from "@/lib/money";
-import { WEEKDAYS, fromISO, todayISO } from "@/lib/dates";
+import { fromISO, todayISO, weekdayShort } from "@/lib/dates";
+import { getLang } from "@/lib/i18n";
 
 export interface Slice {
   label: string;
@@ -40,8 +41,9 @@ export function Donut({ slices, total, label }: { slices: Slice[]; total: number
 export function WeekBars({ data }: { data: { date: string; amount: number }[] }) {
   const max = Math.max(...data.map((d) => d.amount), 1);
   const today = todayISO();
+  const en = getLang() === "en";
   return (
-    <div className="flex h-44 items-end gap-2.5" role="img" aria-label="শেষ ৭ দিনের খরচ">
+    <div className="flex h-44 items-end gap-2.5" role="img" aria-label={en ? "Last 7 days spending" : "শেষ ৭ দিনের খরচ"}>
       {data.map((d) => {
         const h = Math.max((d.amount / max) * 100, d.amount > 0 ? 6 : 2);
         const isToday = d.date === today;
@@ -55,7 +57,9 @@ export function WeekBars({ data }: { data: { date: string; amount: number }[] })
                 title={`${formatMoney(d.amount)}`}
               />
             </div>
-            <span className={`text-[12px] ${isToday ? "font-bold text-primary" : "text-muted"}`}>{WEEKDAYS[fromISO(d.date).getDay()]}</span>
+            <span className={`text-[12px] ${isToday ? "font-bold text-primary" : "text-muted"}`}>
+              {isToday ? (en ? "Today" : "আজ") : weekdayShort(fromISO(d.date).getDay())}
+            </span>
           </div>
         );
       })}

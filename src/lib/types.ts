@@ -1,8 +1,9 @@
 export type Kind = "income" | "expense";
 export type Direction = "payable" | "receivable";
 export type Priority = "low" | "normal" | "high";
-export type ThemeMode = "light" | "dark" | "system";
+export type ThemeMode = "time" | "light" | "dark" | "system";
 export type DigitMode = "bn" | "en";
+export type Lang = "bn" | "en";
 export type WalletType = "cash" | "bkash" | "nagad" | "rocket" | "bank" | "custom";
 
 /** All money values are integer poisha. Dates are strict ISO `YYYY-MM-DD`. */
@@ -58,11 +59,6 @@ export interface Payment {
   date: string;
   note?: string | null;
   createdAt: number;
-  /**
-   * Payments are soft-deleted (tombstoned) so that a cancellation survives merging
-   * a backup file into the ledger. Both fields are optional: ledgers written before
-   * v1.1 have neither, and `createdAt` is used as the effective `updatedAt`.
-   */
   updatedAt?: number;
   deletedAt?: number | null;
 }
@@ -75,7 +71,6 @@ export interface Transfer {
   date: string;
   note?: string | null;
   createdAt: number;
-  /** Optional for ledgers written before v1.1; `createdAt` is used instead. */
   updatedAt?: number;
   deletedAt?: number | null;
 }
@@ -125,4 +120,5 @@ export interface Ledger {
 export interface Settings {
   theme: ThemeMode;
   digits: DigitMode;
+  lang?: Lang;
 }

@@ -13,10 +13,10 @@ import { budgetState, categorySpend, dueItems, itemInsights, largestRemainder, m
 import { uid } from "./defaults";
 import { formatMoney, formatNumber, formatQuantity, normalizeDigits } from "./money";
 import {
-  extractAmount, extractDate, findTx, matchTx, mentionedWallets, pickCategory, pickWallet, scoreName, tokenize,
+  extractAmount, extractDate, extractQty, findTx, matchTx, mentionedWallets, pickCategory, pickWallet, scoreName, tokenize,
   type AgentAction, type AssistantContext, type Draft, type DraftLine, type Reply,
 } from "./assistant";
-import type { Ledger } from "./types";
+import type { Ledger, Priority } from "./types";
 
 const act = (action: AgentAction, summary: string, lines: DraftLine[], auto = false): Draft =>
   ({ type: "action", id: uid(), action, summary, lines, auto });
@@ -26,11 +26,11 @@ const nav = (path: string, label: string): Draft =>
 
 const PAGES: [RegExp, string, string][] = [
   [/রিপোর্ট|report|বিশ্লেষণ/, "/reports", "রিপোর্ট"],
-  [/বাকির খাতা|বাকির পেজ|বাকি|dues?\b/, "/dues", "বাকির খাতা"],
+  [/বাকির খাতা|বাকির পেজ|বাকি|baki\s*khata|dues?\b/, "/dues", "বাকির খাতা"],
   [/ওয়ালেট|wallets?\b/, "/wallets", "ওয়ালেট"],
   [/বাজেট|budget/, "/budget", "বাজেট"],
-  [/কেনার তালিকা|শপিং|shopping|বাজারের তালিকা|কেনাকাটা/, "/shopping", "কেনার তালিকা"],
-  [/লেনদেন|transactions?\b|হিসাবের তালিকা/, "/transactions", "লেনদেন"],
+  [/কেনার তালিকা|শপিং|shopping|বাজারের তালিকা|কেনাকাটা|kenar\s*talika|bazar\s*list/, "/shopping", "কেনার তালিকা"],
+  [/লেনদেন|transactions?\b|হিসাবের তালিকা|lenden/, "/transactions", "লেনদেন"],
   [/ক্যাটাগরি|categor/, "/categories", "ক্যাটাগরি"],
   [/সেটিংস|settings?\b|সেটিং/, "/settings", "সেটিংস"],
   [/হোম|home\b|প্রথম পাতা|ড্যাশবোর্ড/, "/", "হোম"],
@@ -45,12 +45,12 @@ const MONTH_ALIASES: string[][] = [
 
 const asDate = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
-/** Parses “গত মাস / আগামী মাস / এই মাস / মার্চ মাস” into a month key, or null. */
+/** Parses “গত মাস / আগামী মাস / এই মাস / মার্চ মাস” (Bangla & Banglish) into a month key, or null. */
 export function monthFromText(lower: string, today: string): string | null {
   const cur = monthKeyOf(today);
-  if (/গত\s*মাস|আগের\s*মাস|last month|previous month/.test(lower)) return shiftMonth(cur, -1);
-  if (/আগামী\s*মাস|পরের\s*মাস|next month/.test(lower)) return shiftMonth(cur, 1);
-  if (/এই\s*মাস|চলতি\s*মাস|এখনকার\s*মাস|this month/.test(lower)) return cur;
+  if (/গত\s*মাস|আগের\s*মাস|last month|previous month|goto\s*mash|ager\s*mash/.test(lower)) return shiftMonth(cur, -1);
+  if (/আগামী\s*মাস|পরের\s*মাস|next month|agami\s*mash|porer\s*mash/.test(lower)) return shiftMonth(cur, 1);
+  if (/এই\s*মাস|চলতি\s*মাস|এখনকার\s*মাস|this month|ei\s*mash|e\s*mash/.test(lower)) return cur;
   const toks = tokenize(lower);
   for (let i = 0; i < MONTH_ALIASES.length; i++) {
     if (!MONTH_ALIASES[i].some((a) => toks.includes(a))) continue;
@@ -63,9 +63,9 @@ export function monthFromText(lower: string, today: string): string | null {
   return null;
 }
 
-const VIEW_VERB = /(খোল|খুল|যাও|যান\b|চলো|নিয়ে\s*যাও|নিয়ে\s*চল|দেখাও|দেখান|দেখি|দেখতে|দেখব|open|show|go\s*to|goto|switch|বদল|সুইচ)/;
-const QUERYISH = /(কত|কয়টি|কয়টা|কতগুলো|কেমন|how much|how many)/;
-const CREATE = /(নতুন|যোগ\s*কর|বানা|তৈরি|add\b|create|লিখ)/;
+const VIEW_VERB = /(খোল|খুল|যাও|যান\b|চলো|নিয়ে\s*যাও|নিয়ে\s*চল|দেখাও|দেখান|দেখি|দেখতে|দেখব|open|show|go\s*to|goto|switch|বদল|সুইচ|dekhao|kholo|jao|cholo)/;
+const QUERYISH = /(কত|কয়টি|কয়টা|কতগুলো|কেমন|how much|how many|koto|koyta|koyti|kemon)/;
+const CREATE = /(নতুন|যোগ\s*কর|বানা|তৈরি|add\b|create|লিখ|notun|jog\s*koro|banao)/;
 const SEARCH_STOP = new Set([
   "খুঁজে", "খুঁজো", "খুঁজুন", "খুঁজ", "খোঁজো", "খোঁজ", "সার্চ", "search", "find", "দাও", "দিন", "দেখাও", "দেখান", "করো", "কর", "করুন",
   "লেনদেন", "হিসাব", "হিসাবে", "আমার", "এন্ট্রি", "টা", "টি", "একটু", "আমাকে", "আমায়", "বের", "জন্য", "সব", "থেকে", "নামে",
@@ -112,7 +112,7 @@ export function pageHelp(page?: string): { text: string; suggest: string[] } {
 }
 
 const clip = (s: string) => s.replace(/^[\s"'“”‘’]+|[\s"'“”‘’।.!?]+$/gu, "").trim();
-const LISTY = /(তালিকা|লিস্ট|ফর্দ|\blist\b|শপিং)/;
+const LISTY = /(তালিকা|লিস্ট|ফর্দ|\blist\b|শপিং|shopping|talika|fordo)/;
 
 /** “৩ দিন পরে”, “আগামী সপ্তাহে”, “আগামীকাল”, “১৫ তারিখ” read as a coming due date. */
 export function duePhrase(t: string, today: string): { date: string; raw: string } | null {
@@ -151,28 +151,28 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
   const liveTodos = ledger.todos.filter((t) => !t.deletedAt);
 
   /* ---- what the assistant is, and is not ---- */
-  if (noMoney && has(/(তুমি|আপনি|তুই)\s*(আসলে\s*)?(কে(?![\p{L}\p{M}])|কি\s*মানুষ|কি\s*রোবট|কি\s*এআই|কি\s*ai|কী\s*ধরনের|কোন\s*মডেল)|তোমার\s*নাম|তোমাকে\s*কে\s*বানি|chatgpt|চ্যাটজিপিটি|\bgpt\b|gemini|এআই|\bai\b|কৃত্রিম\s*বুদ্ধি|সীমাবদ্ধতা|তোমার\s*সীমা|(কী|কি)\s*(কী\s*|কি\s*)?(পারো|পার|পারেন)\s*না|ভুল\s*কর(ো|তে\s*পার)/u)) {
+  if (noMoney && has(/(তুমি|আপনি|তুই)\s*(আসলে\s*)?(কে(?![\p{L}\p{M}])|কি\s*মানুষ|কি\s*রোবট|কি\s*এআই|কি\s*ai|কী\s*ধরনের|কোন\s*মডেল)|তোমার\s*নাম|তোমাকে\s*কে\s*বানি|chatgpt|চ্যাটজিপিটি|\bgpt\b|gemini|এআই|\bai\b|কৃত্রিম\s*বুদ্ধি|সীমাবদ্ধতা|তোমার\s*সীমা|(কী|কি)\s*(কী\s*|কি\s*)?(পারো|পার|পারেন)\s*না|ভুল\s*কর(ো|তে\s*পার)|tomar\s*shima|tumi\s*ke|what\s*are\s*your\s*limits/u)) {
     return { text: LIMITS, suggest: ["তুমি কী কী করতে পারো", "আমার তথ্য নিরাপদ তো"] };
   }
 
   /* ---- help for the screen in front of the user ---- */
-  if (noMoney && has(/এই\s*(পেজ|পাতা|স্ক্রিন|জায়গা)|এখানে\s*(কী|কি)/) && has(/(কী|কি|কীভাবে|কিভাবে|সাহায্য|বুঝ)/)) {
+  if (noMoney && has(/এই\s*(পেজ|পাতা|স্ক্রিন|জায়গা)|এখানে\s*(কী|কি)|ei\s*page/) && has(/(কী|কি|কীভাবে|কিভাবে|সাহায্য|বুঝ|ki\s*kora)/)) {
     const h = pageHelp(ctx?.page);
     return { text: h.text, suggest: h.suggest };
   }
 
   /* ---- cloud sync does not exist: say so plainly, point to the backup file ---- */
-  if (noMoney && has(/সিঙ্ক|\bsync\b|ক্লাউড|\bcloud\b|সার্ভার|অন্য\s*(ফোন|ডিভাইস|মোবাইল)|নতুন\s*(ফোন|ডিভাইস|মোবাইল)/)) {
+  if (noMoney && has(/সিঙ্ক|\bsync\b|ক্লাউড|\bcloud\b|সার্ভার|অন্য\s*(ফোন|ডিভাইস|মোবাইল)|নতুন\s*(ফোন|ডিভাইস|মোবাইল)|onno\s*phone/)) {
     return { text: NO_SYNC, suggest: ["ব্যাকআপ ডাউনলোড করো", "ব্যাকআপ থেকে রিস্টোর করব"] };
   }
 
   /* ---- start a fresh conversation ---- */
-  if (noMoney && has(/(চ্যাট|কথোপকথন|আলাপ|কথাবার্তা|মেসেজ)/) && has(/(মুছ|পরিষ্কার|নতুন|\bclear\b|রিসেট|খালি)/)) {
+  if (noMoney && has(/(চ্যাট|কথোপকথন|আলাপ|কথাবার্তা|মেসেজ|\bchat\b)/) && has(/(মুছ|পরিষ্কার|নতুন|\bclear\b|রিসেট|খালি|mucho)/)) {
     return { text: "আলাপের পাতা পরিষ্কার করছি — এতে খাতার কোনো হিসাব বদলায় না।", draft: act({ k: "clear-chat" }, "নতুন আলাপ", [["কাজ", "আগের কথাবার্তা মুছে নতুন শুরু"]], true) };
   }
 
   /* ---- what can you do ---- */
-  if (has(/(কী|কি)\s*(কী|কি)?\s*(কাজ\s*)?(করতে\s*)?পার|ক্ষমতা|সাহায্য\s*কর|what can you do|\bhelp\b|কিভাবে ব্যবহার|কীভাবে ব্যবহার/)
+  if (has(/(কী|কি)\s*(কী|কি)?\s*(কাজ\s*)?(করতে\s*)?পার|ক্ষমতা|সাহায্য\s*কর|what can you do|\bhelp\b|কিভাবে ব্যবহার|কীভাবে ব্যবহার|ki\s*ki\s*paro/)
     && !has(/টাকা|খরচ করলাম/)) {
     return {
       text: CAPABILITIES,
@@ -181,7 +181,7 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
   }
 
   /* ---- reset everything ---- */
-  if (has(/রিসেট|\breset\b|(সব|পুরো|সমস্ত)\s*(ডেটা|ডাটা|হিসাব|তথ্য|খাতা)\s*(মুছ|ডিলিট|পরিষ্কার|খালি)|খাতা\s*খালি\s*কর/)) {
+  if (has(/রিসেট|\breset\b|(সব|পুরো|সমস্ত)\s*(ডেটা|ডাটা|হিসাব|তথ্য|খাতা)\s*(মুছ|ডিলিট|পরিষ্কার|খালি)|খাতা\s*খালি\s*কর|shob\s*data\s*much/)) {
     return {
       text: "সব ডেটা মোছা বিপজ্জনক। নিশ্চিত করলে আরেকটি ধাপে শব্দ লিখে নিশ্চিত করতে হবে; মোছার আগে একটি নিরাপত্তা কপি রাখা হবে।",
       draft: act({ k: "reset" }, "সব ডেটা মোছা", [["কী হবে", "খাতা সম্পূর্ণ খালি হবে"], ["নিরাপত্তা কপি", "স্বয়ংক্রিয়ভাবে রাখা হবে"]]),
@@ -190,29 +190,41 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
 
   /* ---- theme & digits (reversible → auto) ---- */
   if (!has(QUERYISH) && has(/(ডার্ক|\bdark\b|রাতের\s*মোড|রাত\s*মোড|অন্ধকার)/)) {
-    const off = has(/বন্ধ|\boff\b|লাইট|\blight\b/);
+    const off = has(/বন্ধ|\boff\b|লাইট|\blight\b|bondho/);
     return { text: off ? "হালকা থিম করে দিচ্ছি।" : "গাঢ় (ডার্ক) থিম করে দিচ্ছি।",
       draft: { type: "settings", id: uid(), auto: true, patch: { theme: off ? "light" : "dark" }, summary: "থিম", lines: [["থিম", off ? "হালকা" : "গাঢ়"]] } };
   }
-  if (!has(QUERYISH) && has(/(লাইট|\blight\b)\s*(মোড|থিম|mode|theme)|দিনের\s*(মোড|থিম)|আলোর\s*মোড/)) {
+  if (!has(QUERYISH) && has(/(লাইট|\blight\b)\s*(মোড|থিম|mode|theme|koro)|দিনের\s*(মোড|থিম)|আলোর\s*মোড/)) {
     return { text: "হালকা থিম করে দিচ্ছি।",
       draft: { type: "settings", id: uid(), auto: true, patch: { theme: "light" }, summary: "থিম", lines: [["থিম", "হালকা"]] } };
   }
-  if (has(/(ফোনের\s*মতো|সিস্টেম|অটো|\bauto\b)\s*(থিম|মোড|theme)/)) {
+  if (has(/(ফোনের\s*মতো|সিস্টেম|অটো|\bauto\b|system)\s*(থিম|মোড|theme|mode)/)) {
     return { text: "ফোনের সেটিং অনুযায়ী থিম করে দিচ্ছি।",
-      draft: { type: "settings", id: uid(), auto: true, patch: { theme: "system" }, summary: "থিম", lines: [["থিম", "ফোনের মতো"]] } };
+      draft: { type: "settings", id: uid(), auto: true, patch: { theme: "system" }, summary: "থিম", lines: [["থিম", "অটো / সিস্টেম"]] } };
   }
-  if (has(/(ইংরেজি|ইংলিশ|english)\s*(সংখ্যা|ডিজিট|digit|নম্বর)|(সংখ্যা|ডিজিট|নম্বর)\s*(ইংরেজি|ইংলিশ|english)/)) {
+  if (has(/(সময়|সময়ের|সময়ের|আবহাওয়া|\btime\b)\s*(থিম|মোড|theme|mode)/)) {
+    return { text: "সময় ও আবহাওয়াভিত্তিক লাইভ থিম চালু করছি।",
+      draft: { type: "settings", id: uid(), auto: true, patch: { theme: "time" }, summary: "থিম", lines: [["থিম", "সময় ও আবহাওয়া"]] } };
+  }
+  if (has(/(ইংরেজি|ইংলিশ|english)\s*(সংখ্যা|ডিজিট|digit|নম্বর|number)|(সংখ্যা|ডিজিট|নম্বর|digit)\s*(ইংরেজি|ইংলিশ|english)/)) {
     return { text: "সংখ্যা ইংরেজিতে (123) দেখাচ্ছি।",
       draft: { type: "settings", id: uid(), auto: true, patch: { digits: "en" }, summary: "সংখ্যার ধরন", lines: [["সংখ্যা", "English (123)"]] } };
   }
-  if (has(/বাংলা\s*(সংখ্যা|ডিজিট|digit|নম্বর)|(সংখ্যা|ডিজিট|নম্বর)\s*বাংলা/)) {
+  if (has(/(বাংলা|bangla)\s*(সংখ্যা|ডিজিট|digit|নম্বর|number)|(সংখ্যা|ডিজিট|নম্বর|digit)\s*(বাংলা|bangla)/)) {
     return { text: "সংখ্যা বাংলায় (১২৩) দেখাচ্ছি।",
       draft: { type: "settings", id: uid(), auto: true, patch: { digits: "bn" }, summary: "সংখ্যার ধরন", lines: [["সংখ্যা", "বাংলা (১২৩)"]] } };
   }
+  if (has(/(ইংরেজি|ইংলিশ|english)\s*(ভাষা|language|করো|koro|mode)|switch\s*to\s*english/)) {
+    return { text: "Switching the app to English.",
+      draft: { type: "settings", id: uid(), auto: true, patch: { lang: "en", digits: "en" }, summary: "Language", lines: [["Language", "English"]] } };
+  }
+  if (has(/(বাংলা|bangla|bengali)\s*(ভাষা|language|করো|koro|mode)|switch\s*to\s*(bangla|bengali)/)) {
+    return { text: "অ্যাপের ভাষা বাংলা করছি।",
+      draft: { type: "settings", id: uid(), auto: true, patch: { lang: "bn", digits: "bn" }, summary: "ভাষা", lines: [["ভাষা", "বাংলা"]] } };
+  }
 
   /* ---- files in: restore a backup / add a CSV (the user must pick the file) ---- */
-  if (has(/ব্যাকআপ|backup|ফাইল|\bcsv\b|সিএসভি|\bjson\b/) && has(/(রিস্টোর|\brestore\b|ইমপোর্ট|\bimport\b|আমদানি|ফিরিয়ে\s*আন|থেকে\s*আন|ঢোকা|ঢুকা|আপলোড|\bupload\b)/)) {
+  if (has(/ব্যাকআপ|backup|ফাইল|\bcsv\b|সিএসভি|\bjson\b/) && has(/(রিস্টোর|\brestore\b|ইমপোর্ট|\bimport\b|আমদানি|ফিরিয়ে\s*আন|থেকে\s*আন|ঢোকা|ঢুকা|আপলোড|\bupload\b|firiye\s*an)/)) {
     return {
       text: "সেটিংসের ব্যাকআপ অংশ খুলছি। ফাইলটা আপনাকেই বেছে দিতে হবে — ব্রাউজার আমাকে নিজে থেকে আপনার ফাইল খুলতে দেয় না। বাছার পর আগে প্রিভিউ দেখাবে, তারপর আপনার সম্মতিতে খাতায় উঠবে।",
       draft: nav("/settings?do=import", "ব্যাকআপ থেকে ফেরানো"),
@@ -223,7 +235,7 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
   }
 
   /* ---- when was the last backup ---- */
-  if (has(/ব্যাকআপ|backup/) && has(/(কবে|কখন|শেষ|সর্বশেষ|কত\s*দিন|নিয়েছি|নেওয়া\s*(আছে|হয়েছে))/) && !has(/(ডাউনলোড|নামাও|নামিয়ে\s*দাও|করো|করুন|সেভ)/)) {
+  if (has(/ব্যাকআপ|backup/) && has(/(কবে|কখন|শেষ|সর্বশেষ|কত\s*দিন|নিয়েছি|নেওয়া\s*(আছে|হয়েছে)|kobe|shesh|last)/) && !has(/(ডাউনলোড|download|নামাও|নামিয়ে\s*দাও|করো|করুন|সেভ)/)) {
     const at = ctx?.lastBackupAt ?? 0;
     const days = at ? Math.floor((Date.now() - at) / 86400000) : -1;
     return {
@@ -236,15 +248,15 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
   }
 
   /* ---- install / export ---- */
-  if (has(/(ইনস্টল|\binstall\b)/) && has(/অ্যাপ|\bapp\b|হোম\s*স্ক্রিন|ফোনে|করো|করুন/)) {
+  if (has(/(ইনস্টল|\binstall\b)/) && has(/অ্যাপ|\bapp\b|হোম\s*স্ক্রিন|ফোনে|করো|করুন|koro/)) {
     return { text: "ইনস্টল প্রম্পট খুলছি।", draft: act({ k: "install" }, "অ্যাপ ইনস্টল", [["কাজ", "হোম স্ক্রিনে যোগ"]], true) };
   }
   if (has(/csv|সিএসভি|এক্সেল|excel|স্প্রেডশিট/)) {
-    const all = has(/(সব|সম্পূর্ণ|পুরো|\ball\b)/);
+    const all = has(/(সব|সম্পূর্ণ|পুরো|\ball\b|shob)/);
     return { text: all ? "সব লেনদেনের CSV নামাচ্ছি।" : "নির্বাচিত মাসের লেনদেনের CSV নামাচ্ছি।",
       draft: act({ k: "export", what: all ? "csv-all" : "csv-month" }, "CSV এক্সপোর্ট", [["পরিধি", all ? "সব সময়" : "নির্বাচিত মাস"]], true) };
   }
-  if (has(/ব্যাকআপ|backup|এক্সপোর্ট|export/) && has(/(ডাউনলোড|নামাও|নাও|নিন|করো|করুন|দাও|সেভ|পাঠাও)/)) {
+  if (has(/ব্যাকআপ|backup|এক্সপোর্ট|export/) && has(/(ডাউনলোড|download|নামাও|নাও|নিন|করো|করুন|দাও|সেভ|পাঠাও|koro|dao|nao)/)) {
     return { text: "পূর্ণ ব্যাকআপ ফাইল (JSON) নামাচ্ছি। ফাইলটা ফোনের বাইরে কোথাও (ড্রাইভ, ইমেইল, পেনড্রাইভ) রেখে দিন — এটাই খাতার একমাত্র বাড়তি কপি।", draft: act({ k: "export", what: "backup" }, "পূর্ণ ব্যাকআপ", [["ফাইল", "hishab-backup.json"]], true) };
   }
 
@@ -399,7 +411,7 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
   }
 
   /* ---- shopping list: what is on it ---- */
-  if (has(LISTY) && has(/(কী\s*কী|কি\s*কি|কী\s*আছে|কি\s*আছে|কয়টা|কয়টি|কতগুলো|কত\s*টাকা|পড়ে\s*শোনাও|(কী|কি)\s*কিনতে)/) && !has(CREATE)) {
+  if (has(LISTY) && has(/(কী\s*কী|কি\s*কি|কী\s*আছে|কি\s*আছে|কয়টা|কয়টি|কতগুলো|কত\s*টাকা|পড়ে\s*শোনাও|(কী|কি)\s*কিনতে|ki\s*ki\s*ache|koyta)/) && !has(CREATE)) {
     const open = liveTodos.filter((t) => !t.done);
     if (!open.length) return { answer: true, text: "কেনার তালিকায় এখন বাকি কিছু নেই।", suggest: ["কেনার তালিকায় চাল যোগ করো"] };
     const est = open.reduce((sum, t) => sum + (t.estimate ?? 0), 0);
@@ -411,8 +423,47 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
     };
   }
 
+  /* ---- shopping list: edit an existing item (estimate, qty, priority, due date) ---- */
+  if (has(LISTY) && !has(CREATE) && !has(/(বাদ|মুছ|সরাও|সরিয়ে|কেটে|\bremove\b|\bdelete\b|খরচে|কেনা\s*হয়ে)/) && liveTodos.length > 0) {
+    const hits = liveTodos.filter((t) => scoreName(tokens, t.title) > 0);
+    if (hits.length === 1 && has(/(করো|করুন|বদল|পাল্ট|আপডেট|ঠিক|জরুরি|urgent|কম\s*জরুরি|সাধারণ|দাম|পরিমাণ|মাপ|koro|edit|update)/)) {
+      const target = hits[0];
+      const patch: Extract<Draft, { type: "todo-edit" }>["patch"] = {};
+      const lines: DraftLine[] = [["জিনিস", target.title]];
+      if (amount.poisha != null && amount.poisha !== target.estimate) {
+        patch.estimate = amount.poisha;
+        lines.push(["আনুমানিক দাম", `${target.estimate ? formatMoney(target.estimate) : "নেই"} → ${formatMoney(amount.poisha)}`]);
+      }
+      const q = extractQty(text);
+      if (q) {
+        patch.qtyMilli = q.qtyMilli;
+        patch.unit = q.unit;
+        lines.push(["মাপ", `${formatQuantity(q.qtyMilli)} ${q.unit}`]);
+      }
+      const due = duePhrase(normalizeDigits(text), today);
+      if (due) {
+        patch.dueDate = due.date;
+        lines.push(["কবের মধ্যে", formatDate(due.date)]);
+      }
+      let prio: Priority | null = null;
+      if (has(/কম\s*জরুরি|গুরুত্ব\s*কম|\blow\b/)) prio = "low";
+      else if (has(/জরুরি|\burgent\b|\bhigh\b/)) prio = "high";
+      else if (has(/সাধারণ|\bnormal\b/)) prio = "normal";
+      if (prio && prio !== target.priority) {
+        patch.priority = prio;
+        lines.push(["অগ্রাধিকার", prio === "high" ? "জরুরি" : prio === "low" ? "কম" : "সাধারণ"]);
+      }
+      if (Object.keys(patch).length > 0) {
+        return {
+          text: "কেনার তালিকার আইটেম বদলের খসড়া করেছি।",
+          draft: { type: "todo-edit", id: uid(), todoId: target.id, patch, summary: "তালিকা সম্পাদনা", lines },
+        };
+      }
+    }
+  }
+
   /* ---- shopping list: remove an item, or everything already bought ---- */
-  if (has(LISTY) && has(/(বাদ|মুছ|সরাও|সরিয়ে|কেটে|\bremove\b|\bdelete\b)/)) {
+  if (has(LISTY) && has(/(বাদ|মুছ|সরাও|সরিয়ে|কেটে|\bremove\b|\bdelete\b|bad\s*dao|mucho)/)) {
     if (has(/কেনা\s*(হওয়া|হয়ে\s*যাওয়া|জিনিস|আইটেম|গুলো)|সব\s*কেনা/)) {
       const done = liveTodos.filter((t) => t.done).slice(0, 12);
       if (!done.length) return { text: "তালিকায় কেনা হয়ে যাওয়া কিছু নেই।" };
@@ -502,16 +553,22 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
 
   /* ---- live questions ---- */
   // which items the money went on, inside one category
-  if (noMoney && has(/(কোন\s*(কোন\s*)?(জিনিস|আইটেম)|আইটেম\s*অনুযায়ী|ভেঙে\s*(দেখাও|বলো)|কীসে\s*কীসে|কিসে\s*কিসে)/)) {
+  if (noMoney && has(/(কোন\s*(কোন\s*)?(জিনিস|আইটেম)|আইটেম\s*অনুযায়ী|ভেঙে\s*(দেখাও|বলো)|কীসে\s*কীসে|কিসে\s*কিসে|খাতের\s*বিস্তারিত|item\s*dekhao|ki\s*ki\s*kinechi)/)) {
     const pick = pickCategory(tokens, cats);
     if (pick.category && scoreName(tokens, pick.category.name) > 0) {
+      if (has(/খোল|খুল|বিস্তারিত\s*দেখাও|item\s*dekhao/)) {
+        return {
+          text: `${pick.category.name}-এর আইটেম অনুযায়ী বিশ্লেষণ খুলছি।`,
+          draft: act({ k: "sheet", sheet: "insight", id: pick.category.id }, "খাতের বিশ্লেষণ", [["ক্যাটাগরি", pick.category.name]], true),
+        };
+      }
       const rows = itemInsights(d, pick.category.id, viewMonth).slice(0, 6);
       if (!rows.length) return { answer: true, text: `${monthLabel(viewMonth)}-এ ${pick.category.name}-এ কোনো লেনদেন নেই।` };
       return { answer: true, text: `${pick.category.name} — ${monthLabel(viewMonth)}:\n` + rows.map((r) => `• ${r.title}: ${formatMoney(r.amount)} (${formatNumber(r.count)} বার)`).join("\n") };
     }
   }
   // where the money goes
-  if (noMoney && has(/(কোন|কোথায়|কিসে|কীসে)\s*(খাতে|ক্যাটাগরিতে|জায়গায়)?\s*(সবচেয়ে\s*)?(বেশি|বেশী)|খরচের\s*(ভাগ|খাত)|খাত\s*অনুযায়ী/) && has(/খরচ|টাকা|যাচ্ছে|গেছে|গেল|ভাগ|খাত/)) {
+  if (noMoney && has(/(কোন|কোথায়|কিসে|কীসে|kon)\s*(খাতে|ক্যাটাগরিতে|জায়গায়|khate)?\s*(সবচেয়ে\s*)?(বেশি|বেশী|beshi)|খরচের\s*(ভাগ|খাত)|খাত\s*অনুযায়ী/) && has(/খরচ|টাকা|যাচ্ছে|গেছে|গেল|ভাগ|খাত|khoroch/)) {
     const spend = categorySpend(d, viewMonth);
     if (!spend.length) return { answer: true, text: `${monthLabel(viewMonth)}-এ এখনো কোনো খরচ লেখা হয়নি।` };
     const pct = largestRemainder(spend.map((x) => x.amount));
@@ -523,7 +580,7 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
     };
   }
   // income minus expense
-  if (noMoney && has(/(কত\s*(টাকা\s*)?(বাঁচ|বাচ|জম|সঞ্চয়|উদ্বৃত্ত|রইল|থাকল)|উদ্বৃত্ত|ঘাটতি|লাভ\s*ক্ষতি)/) && !has(/(কীভাবে|কিভাবে|উপায়|পরামর্শ|মানে)/)) {
+  if (noMoney && has(/(কত\s*(টাকা\s*)?(বাঁচ|বাচ|জম|সঞ্চয়|উদ্বৃত্ত|রইল|থাকল)|koto\s*(taka\s*)?(bach|jom|saving)|উদ্বৃত্ত|ঘাটতি|লাভ\s*ক্ষতি)/) && !has(/(কীভাবে|কিভাবে|উপায়|পরামর্শ|মানে)/)) {
     const m = monthSummary(d, viewMonth);
     const net = m.incomeTotal - m.expenseTotal;
     return {
@@ -533,7 +590,7 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
     };
   }
   // dues past their date
-  if (noMoney && has(/(দেরি|পেরিয়ে|পার\s*হয়ে|\boverdue\b|মেয়াদ\s*(শেষ|উত্তীর্ণ))/) && has(/(বাকি|দেনা|পাওনা|তারিখ)/)) {
+  if (noMoney && has(/(দেরি|পেরিয়ে|পার\s*হয়ে|\boverdue\b|মেয়াদ\s*(শেষ|উত্তীর্ণ)|deri|periye)/) && has(/(বাকি|দেনা|পাওনা|তারিখ|baki|due)/)) {
     const late = dueItems(d).filter((i) => i.remaining > 0 && i.tx.dueDate && daysBetween(today, i.tx.dueDate) < 0);
     if (!late.length) return { answer: true, text: "কোনো বাকির তারিখ পেরোয়নি।" };
     return {
@@ -544,32 +601,32 @@ export function parseAgent(text: string, ledger: Ledger, d: Derived, today: stri
     };
   }
   // what was written today / yesterday
-  if (noMoney && has(/(আজ|আজকে|আজকের|গতকাল|গতকালের)/) && has(/(কী\s*কী|কি\s*কি|লেনদেন|এন্ট্রি|হিসাবগুলো|পাতা)/) && has(/(লিখ|দেখাও|বলো|আছে|হয়েছে)/) && !has(QUERYISH)) {
-    const day = has(/গতকাল/) ? addDays(today, -1) : today;
+  if (noMoney && has(/(আজ|আজকে|আজকের|গতকাল|গতকালের|ajke|gotokal)/) && has(/(কী\s*কী|কি\s*কি|লেনদেন|এন্ট্রি|হিসাবগুলো|পাতা|lenden)/) && has(/(লিখ|দেখাও|বলো|আছে|হয়েছে|dekhao)/) && !has(QUERYISH)) {
+    const day = has(/গতকাল|gotokal/) ? addDays(today, -1) : today;
     const rows = d.active.filter((t) => t.date === day).sort((a, b) => b.createdAt - a.createdAt);
     if (!rows.length) return { answer: true, text: `${day === today ? "আজ" : "গতকাল"} এখনো কিছু লেখা হয়নি।`, suggest: ["আজ বাজারে ৫০০ টাকা খরচ"] };
     return { answer: true, text: `${day === today ? "আজকের" : "গতকালের"} পাতায় ${formatNumber(rows.length)}টি লেখা:\n` + rows.slice(0, 10).map((t) => `• ${t.title}: ${t.kind === "expense" ? "−" : "+"}${formatMoney(t.amount)}`).join("\n") };
   }
-  if (has(/(আজ|আজকে|\btoday\b|এই\s*সপ্তাহ|সপ্তাহে|সাত\s*দিন|৭\s*দিন|গত\s*সপ্তাহ|গতকাল)/) && has(QUERYISH) && has(/খরচ|ব্যয়|আয়|income|expense/)
-    && !has(/এই\s*মাস|গত\s*মাস/)) {
+  if (has(/(আজ|আজকে|\btoday\b|ajke|\baj\b|এই\s*সপ্তাহ|সপ্তাহে|সাত\s*দিন|৭\s*দিন|গত\s*সপ্তাহ|গতকাল|gotokal|yesterday|soptah)/) && has(QUERYISH) && has(/খরচ|ব্যয়|আয়|income|expense|khoroch|ay/)
+    && !has(/এই\s*মাস|গত\s*মাস|ei\s*mash|goto\s*mash/)) {
     let from = today; let to = today; let label = "আজ";
-    if (has(/গতকাল|yesterday/)) { from = to = addDays(today, -1); label = "গতকাল"; }
-    else if (has(/গত\s*সপ্তাহ/)) { from = addDays(today, -13); to = addDays(today, -7); label = "গত সপ্তাহে"; }
-    else if (has(/এই\s*সপ্তাহ|সপ্তাহে|সাত\s*দিন|৭\s*দিন/)) { from = addDays(today, -6); label = "গত ৭ দিনে"; }
+    if (has(/গতকাল|gotokal|yesterday/)) { from = to = addDays(today, -1); label = "গতকাল"; }
+    else if (has(/গত\s*সপ্তাহ|goto\s*soptah/)) { from = addDays(today, -13); to = addDays(today, -7); label = "গত সপ্তাহে"; }
+    else if (has(/এই\s*সপ্তাহ|সপ্তাহে|সাত\s*দিন|৭\s*দিন|ei\s*soptah/)) { from = addDays(today, -6); label = "গত ৭ দিনে"; }
     const inRange = d.active.filter((t) => t.date >= from && t.date <= to);
     const out = inRange.filter((t) => t.kind === "expense").reduce((s, t) => s + t.amount, 0);
     const inc = inRange.filter((t) => t.kind === "income").reduce((s, t) => s + t.amount, 0);
     return { answer: true, text: `${label} খরচ ${formatMoney(out)}, আয় ${formatMoney(inc)} (${formatNumber(inRange.length)}টি এন্ট্রি, বাকিসহ)।`,
       suggest: ["এই মাসে কত খরচ হলো", "সর্বশেষ ৫টি লেনদেন দেখাও"] };
   }
-  if (has(/(সর্বশেষ|সাম্প্রতিক|\blatest\b|\brecent\b|শেষ)/) && has(/(লেনদেন|হিসাব|এন্ট্রি|transactions?)/) && has(/(দেখাও|দেখান|বলো|\bবল\b|লিস্ট|তালিকা|\bshow\b)/) && !has(/মুছ|এডিট|বদল/)) {
+  if (has(/(সর্বশেষ|সাম্প্রতিক|\blatest\b|\brecent\b|শেষ|shesh)/) && has(/(লেনদেন|হিসাব|এন্ট্রি|transactions?|lenden)/) && has(/(দেখাও|দেখান|বলো|\bবল\b|লিস্ট|তালিকা|\bshow\b|dekhao)/) && !has(/মুছ|এডিট|বদল|much/)) {
     const n = Math.min(10, Math.max(1, Number(tokens.find((t) => /^\d+$/.test(t)) ?? 5)));
     const rows = [...d.active].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, n);
     if (!rows.length) return { text: "খাতায় এখনো কোনো লেনদেন নেই।" };
     return { answer: true, text: `সর্বশেষ ${formatNumber(rows.length)}টি লেনদেন:\n` + rows.map((t) => `• ${formatDate(t.date)} — ${t.title}: ${t.kind === "expense" ? "−" : "+"}${formatMoney(t.amount)}`).join("\n"),
       suggest: ["সব লেনদেন দেখাও"] };
   }
-  if (has(/বাজেট/) && has(/(অবস্থা|কেমন|কতটা|কতটুকু|স্ট্যাটাস|কত\s*(বাকি|আছে|খরচ))/) && amount.poisha == null && !has(/তুলে|বাতিল/)) {
+  if (has(/বাজেট|budget/) && has(/(অবস্থা|কেমন|কতটা|কতটুকু|স্ট্যাটাস|status|obostha|কত\s*(বাকি|আছে|খরচ)|koto\s*(baki|ache|khoroch))/) && amount.poisha == null && !has(/তুলে|বাতিল/)) {
     const mk = monthFromText(lower, today) ?? currentMonthKey();
     const limit = ledger.budgets.find((b) => b.monthKey === mk)?.limit ?? 0;
     if (!limit) return { text: `${monthLabel(mk)}-এর কোনো বাজেট ঠিক করা নেই। বলুন: “এই মাসের বাজেট ৩০০০০ টাকা”।` };

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { remainingOf, statusOf } from "@/lib/accounting";
 import { dueLabel, relativeDate } from "@/lib/dates";
+import { displayCatName, displayUnit, displayWalletName } from "@/lib/i18n";
 import { formatMoney, formatQuantity } from "@/lib/money";
 import { useApp } from "@/lib/store";
 import type { Tx } from "@/lib/types";
@@ -9,7 +10,7 @@ import { Button, CategoryBadge, Pill, cx } from "./ui";
 
 export function TransactionRow({ tx, expandable = true, showDate = true }: { tx: Tx; expandable?: boolean; showDate?: boolean }) {
   const app = useApp();
-  const { derived, ledger } = app;
+  const { derived, ledger, lang, t } = app;
   const [open, setOpen] = useState(false);
   const cat = derived.catById.get(tx.categoryId);
   const status = statusOf(derived, tx);
@@ -18,13 +19,14 @@ export function TransactionRow({ tx, expandable = true, showDate = true }: { tx:
   const pays = derived.paymentsByTx.get(tx.id) ?? [];
   const walletName = (() => {
     const id = tx.walletId ?? pays[pays.length - 1]?.walletId;
-    return ledger.wallets.find((w) => w.id === id)?.name;
+    const w = ledger.wallets.find((x) => x.id === id);
+    return w ? displayWalletName(w.name, lang) : undefined;
   })();
 
   const sub = [
     showDate ? relativeDate(tx.date) : null,
     tx.party && tx.party !== tx.title ? tx.party : null,
-    status === "partial" ? "আংশিক" : status === "unpaid" ? "বাকি" : walletName,
+    status === "partial" ? t("আংশিক", "Partial") : status === "unpaid" ? t("বাকি", "Due") : walletName,
   ].filter(Boolean).join(" · ");
 
   const due = tx.dueDate && remaining > 0 ? dueLabel(tx.dueDate) : null;
@@ -47,7 +49,9 @@ export function TransactionRow({ tx, expandable = true, showDate = true }: { tx:
             {income ? "+" : ""}{formatMoney(tx.amount)}
           </span>
           <span className={cx("num mt-0.5 block text-[12.5px]", status === "paid" ? "text-muted" : "font-semibold text-rose")}>
-            {status === "paid" ? (income ? "প্রাপ্ত" : "পরিশোধিত") : `বাকি ${formatMoney(remaining)}`}
+            {status === "paid"
+              ? (income ? t("প্রাপ্ত", "Received") : t("পরিশোধিত", "Paid"))
+              : `${t("বাকি", "Due")} ${formatMoney(remaining)}`}
           </span>
         </span>
       </button>
@@ -55,27 +59,29 @@ export function TransactionRow({ tx, expandable = true, showDate = true }: { tx:
       {open && (
         <div className="anim-rise space-y-3 px-3 pb-4 pt-1 sm:px-4">
           <div className="flex flex-wrap gap-1.5">
-            <Pill tone={income ? "good" : "neutral"}>{cat?.name ?? "ক্যাটাগরি নেই"}</Pill>
-            {status !== "paid" && <Pill tone="bad">{status === "partial" ? "আংশিক পরিশোধ" : "এখনো দেওয়া হয়নি"}</Pill>}
+            <Pill tone={income ? "good" : "neutral"}>{cat ? displayCatName(cat.name, lang) : t("ক্যাটাগরি নেই", "Uncategorized")}</Pill>
+            {status !== "paid" && <Pill tone="bad">{status === "partial" ? t("আংশিক পরিশোধ", "Partially paid") : t("এখনো দেওয়া হয়নি", "Unpaid")}</Pill>}
             {due && <Pill tone={due.overdue ? "bad" : due.soon ? "warn" : "info"}><Icon name="calendar" size={13} /> {due.text}</Pill>}
-            {tx.qtyMilli && tx.unitPrice ? <Pill tone="info">{formatQuantity(tx.qtyMilli)} {tx.unit ?? ""} × {formatMoney(tx.unitPrice)}</Pill> : null}
+            {tx.qtyMilli && tx.unitPrice ? <Pill tone="info">{formatQuantity(tx.qtyMilli)} {displayUnit(tx.unit, lang)} × {formatMoney(tx.unitPrice)}</Pill> : null}
           </div>
           {tx.note && <p className="rounded-[14px] bg-surface2 px-3.5 py-2.5 text-[14px] leading-relaxed text-muted">{tx.note}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="soft" icon="edit" onClick={() => app.openSheet({ type: "entry", txId: tx.id })}>সম্পাদনা</Button>
+            <Button size="sm" variant="soft" icon="edit" onClick={() => app.openSheet({ type: "entry", txId: tx.id })}>{t("সম্পাদনা", "Edit")}</Button>
             {remaining > 0 && (
-              <Button size="sm" variant="primary" icon="check" onClick={() => app.openSheet({ type: "pay", txId: tx.id })}>{income ? "টাকা পেলাম" : "পরিশোধ করুন"}</Button>
+              <Button size="sm" variant="primary" icon="check" onClick={() => app.openSheet({ type: "pay", txId: tx.id })}>{income ? t("টাকা পেলাম", "Receive") : t("পরিশোধ করুন", "Pay")}</Button>
             )}
-            {pays.length > 0 && <Button size="sm" variant="outline" icon="list" onClick={() => app.openSheet({ type: "history", txId: tx.id })}>ইতিহাস</Button>}
+            {pays.length > 0 && <Button size="sm" variant="outline" icon="list" onClick={() => app.openSheet({ type: "history", txId: tx.id })}>{t("ইতিহাস", "History")}</Button>}
             <Button
               size="sm" variant="ghost" icon="trash" className="!text-rose hover:!bg-rosesoft"
               onClick={() => app.askConfirm({
-                title: "লেনদেনটি মুছবেন?",
-                body: pays.length ? "এর পরিশোধগুলোও ওয়ালেট ব্যালেন্স থেকে বাদ যাবে। চাইলে পরে ফিরিয়ে আনা যাবে।" : "চাইলে কিছুক্ষণের মধ্যে ফিরিয়ে আনতে পারবেন।",
-                confirmLabel: "মুছুন", danger: true, onConfirm: () => app.deleteTransaction(tx.id),
+                title: t("লেনদেনটি মুছবেন?", "Delete this entry?"),
+                body: pays.length
+                  ? t("এর পরিশোধগুলোও ওয়ালেট ব্যালেন্স থেকে বাদ যাবে। চাইলে পরে ফিরিয়ে আনা যাবে।", "Its payments will also be reversed from wallet balances. You can undo right away.")
+                  : t("চাইলে কিছুক্ষণের মধ্যে ফিরিয়ে আনতে পারবেন।", "You can undo this immediately after deleting."),
+                confirmLabel: t("মুছুন", "Delete"), danger: true, onConfirm: () => app.deleteTransaction(tx.id),
               })}
             >
-              মুছুন
+              {t("মুছুন", "Delete")}
             </Button>
           </div>
         </div>

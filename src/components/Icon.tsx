@@ -1,15 +1,16 @@
-import { useId, type SVGProps } from "react";
+import { useId, type CSSProperties, type SVGProps } from "react";
 import { ICON_GROUPS } from "@/lib/iconmap";
+import type { Lang } from "@/lib/types";
 import { EXTRA_ICONS } from "./icon-paths";
 
-/** Hand-picked 24px stroke icons (Lucide-style geometry). Kept inline: zero requests, themeable via currentColor. */
+/** Hand-picked 24px stroke icons (Lucide-style geometry). Inline: zero requests, themeable via currentColor. */
 const P: Record<string, string> = {
   menu: "M4 6h16M4 12h16M4 18h10",
   close: "M18 6 6 18M6 6l12 12",
   send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM14 14h6v6h-6zM4 14h6v6H4z",
   "arrow-up": "M12 19V5M5 12l7-7 7 7",
-  "wand": "M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5",
+  wand: "M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5",
   plus: "M12 5v14M5 12h14",
   check: "M20 6 9 17l-5-5",
   "chevron-left": "m15 18-6-6 6-6",
@@ -19,7 +20,7 @@ const P: Record<string, string> = {
   "arrow-up-right": "M7 17 17 7M7 7h10v10",
   swap: "M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16",
   calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
-  wallet: "M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3M3 5v14a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-4M21 12v4h-4a2 2 0 0 1 0-4z",
+  wallet: "M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1-1v-4M21 12v4h-4a2 2 0 0 1 0-4z",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
   trash: "M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6",
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
@@ -103,54 +104,81 @@ export function Icon({ name, size = 22, className, strokeWidth = 1.8, ...rest }:
   );
 }
 
-/** True when an icon of this name can be drawn (older ledgers may carry names from any version). */
 export const iconExists = (name: string) => name in P || name in EXTRA_ICONS;
-
-/** Every icon a category can carry (see ICON_GROUPS for how they are grouped in the picker). */
 export const CATEGORY_ICONS = ICON_GROUPS.flatMap((g) => g.icons);
 
-/** ৳ — the taka sign, drawn from Noto Serif Bengali so it never depends on a system font. */
 const TAKA = "M295 12Q256 12 223.0 29.5Q190 47 170.0 78.0Q150 109 150 150V673L184 669Q183 655 177.0 641.5Q171 628 158.5 620.0Q146 612 124 612Q94 612 74.0 632.0Q54 652 54 684Q54 717 75.0 738.5Q96 760 133 760Q178 760 202.0 730.5Q226 701 226 650V151Q226 126 241.0 112.0Q256 98 280 98Q312 98 343.5 122.5Q375 147 397.0 191.5Q419 236 421 296L463 263Q451 250 438.0 242.0Q425 234 404 234Q362 234 339.5 258.5Q317 283 317 323Q317 360 342.5 387.5Q368 415 415 415Q446 415 471.5 401.5Q497 388 513.0 358.5Q529 329 529 282Q529 232 511.0 184.0Q493 136 460.0 97.0Q427 58 385.0 35.0Q343 12 295 12ZM68 470 30 533H515L550 470Z";
 
-/**
- * App mark: a gold ৳ coin rising out of a green wallet pocket — money kept, money counted.
- * (দিনলিপি's mark is a bound diary; this one is unmistakably about money.)
- */
+/** Heirloom emerald treasury-wallet & engraved gold ৳ coin emblem. */
 export function Logo({ size = 40 }: { size?: number }) {
-  // unique gradient ids: a copy inside a hidden layout must never be the one another copy points at
   const id = useId();
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
       <defs>
-        <linearGradient id={`${id}b`} x2=".5" y2="1"><stop stopColor="#17805e" /><stop offset="1" stopColor="#0a3d2e" /></linearGradient>
-        <radialGradient id={`${id}g`} cx=".34" cy=".28" r=".9"><stop stopColor="#fff0b8" /><stop offset=".5" stopColor="#e0b040" /><stop offset="1" stopColor="#9a6a10" /></radialGradient>
+        <linearGradient id={`${id}b`} x1="0" y1="0" x2=".7" y2="1">
+          <stop offset="0%" stopColor="#197859" />
+          <stop offset="55%" stopColor="#0d523c" />
+          <stop offset="100%" stopColor="#072e22" />
+        </linearGradient>
+        <radialGradient id={`${id}g`} cx=".34" cy=".28" r=".88">
+          <stop offset="0%" stopColor="#fff5c8" />
+          <stop offset="48%" stopColor="#e3b344" />
+          <stop offset="100%" stopColor="#96630d" />
+        </radialGradient>
       </defs>
-      <rect width="100" height="100" rx="23" fill={`url(#${id}b)`} />
-      <circle cx="50" cy="43" r="40" fill="none" stroke="#bfeed3" strokeOpacity=".16" strokeWidth="1" strokeDasharray="2 3" />
-      <circle cx="50" cy="43" r="27" fill={`url(#${id}g)`} />
-      <circle cx="50" cy="43" r="22.5" fill="none" stroke="#7a5208" strokeOpacity=".5" strokeWidth="1" />
-      <g transform="translate(36.9 58.5) scale(.045 -.045)" fill="#0b3d2e"><path d={TAKA} /></g>
-      <path d="M12 59q38 13 76 0v19a10 10 0 0 1-10 10H22a10 10 0 0 1-10-10z" fill="#072c21" />
-      <path d="M17.500 66q32.500 10 65 0" fill="none" stroke="#e3c27c" strokeWidth="1.3" strokeDasharray="3 2.6" strokeLinecap="round" />
-      <circle cx="50" cy="78" r="3.4" fill={`url(#${id}g)`} />
+      <rect width="100" height="100" rx="24" fill={`url(#${id}b)`} />
+      <rect x="4.5" y="4.5" width="91" height="91" rx="20" fill="none" stroke="#f0d38c" strokeOpacity=".28" strokeWidth="1.1" />
+      <circle cx="50" cy="43" r="38" fill="none" stroke="#c8f0d8" strokeOpacity=".16" strokeWidth="1" strokeDasharray="2 3.2" />
+      <circle cx="50" cy="43" r="28" fill={`url(#${id}g)`} />
+      <circle cx="50" cy="43" r="23.5" fill="none" stroke="#754c06" strokeOpacity=".55" strokeWidth="1.1" />
+      <circle cx="50" cy="43" r="20.5" fill="none" stroke="#fff7d6" strokeOpacity=".45" strokeWidth=".8" strokeDasharray="1.5 2.5" />
+      <g transform="translate(36.9 58.5) scale(.045 -.045)" fill="#083527"><path d={TAKA} /></g>
+      <path d="M11 58q39 14 78 0v20a11 11 0 0 1-11 11H22a11 11 0 0 1-11-11z" fill="#06281e" />
+      <path d="M17 65q33 11 66 0" fill="none" stroke="#e9c878" strokeWidth="1.35" strokeDasharray="2.8 2.4" strokeLinecap="round" />
+      <circle cx="50" cy="78.5" r="4" fill={`url(#${id}g)`} stroke="#5c3a04" strokeWidth=".8" />
     </svg>
   );
 }
 
-/** The three syllables of the name, and what each turns into when its coin flips. */
-const MARKS: [string, string][] = [["হি", "coins"], ["সা", "wallet"], ["ব", "shopping-basket"]];
+/** Dinlipi-inspired bilingual wordmark glyphs & money-craft symbols. */
+const MARKS: Record<Lang, [string, string][]> = {
+  bn: [
+    ["হি", "coins"],
+    ["সা", "wallet"],
+    ["ব", "basket"],
+  ],
+  en: [
+    ["H", "coins"],
+    ["i", "banknote"],
+    ["s", "scale"],
+    ["h", "wallet"],
+    ["a", "piggy"],
+    ["b", "basket"],
+  ],
+};
 
 /**
- * The name, set in the signboard face. When `animated`, every few seconds each syllable flips
- * like a tossed coin and shows a mark of what the app keeps: coins, a wallet, a market basket.
+ * Bilingual animated wordmark (“হিসাব” / “Hishab”) inspired by Dinlipi's wave masthead:
+ * each letter tilts in a calm ink-wave to reveal money, treasury, scale & bazar emblems
+ * with a four-pointed golden glint.
  */
-export function Wordmark({ className, animated }: { className?: string; animated?: boolean }) {
+export function Wordmark({ className, animated, lang = "bn" }: { className?: string; animated?: boolean; lang?: Lang }) {
+  const glyphs = MARKS[lang];
   return (
-    <span className={`wm ${className ?? ""}`}>
-      {MARKS.map(([glyph, icon], i) => (
-        <span key={glyph} className="wm-g" style={{ ["--slot" as string]: i }}>
-          <span className="wm-l">{glyph}</span>
-          {animated && <span className="wm-c coin" aria-hidden="true"><Icon name={icon} strokeWidth={2.3} /></span>}
+    <span
+      className={`mast-brand ${className ?? ""}`}
+      data-lang={lang}
+      data-animated={animated ? "true" : undefined}
+      aria-label={lang === "en" ? "Hishab" : "হিসাব"}
+    >
+      {glyphs.map(([glyph, icon], i) => (
+        <span key={`${lang}-${glyph}-${i}`} className="mast-glyph" aria-hidden="true" style={{ "--slot": i } as CSSProperties}>
+          <span>{glyph}</span>
+          {animated && (
+            <span className="mast-mark">
+              <Icon name={icon} strokeWidth={2.1} />
+            </span>
+          )}
         </span>
       ))}
     </span>

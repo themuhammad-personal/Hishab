@@ -1,10 +1,17 @@
+import { getLang } from "./i18n";
 import { localizeDigits } from "./money";
 
 export const MONTHS = [
   "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
   "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
 ];
+export const MONTHS_EN = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 export const WEEKDAYS = ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃহস্পতি", "শুক্র", "শনি"];
+export const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const WEEKDAYS_FULL_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -67,50 +74,79 @@ export function shiftMonth(key: string, delta: number): string {
 
 export function monthLabel(key: string): string {
   const [y, m] = key.split("-").map(Number);
+  if (getLang() === "en") return localizeDigits(`${MONTHS_EN[m - 1]} ${y}`);
   return localizeDigits(`${MONTHS[m - 1]} ${y}`);
 }
 
 export function monthName(key: string): string {
-  return MONTHS[Number(key.split("-")[1]) - 1];
+  const idx = Number(key.split("-")[1]) - 1;
+  return getLang() === "en" ? MONTHS_EN[idx] : MONTHS[idx];
+}
+
+export function weekdayShort(dayIndex: number): string {
+  return getLang() === "en" ? WEEKDAYS_EN[dayIndex] : WEEKDAYS[dayIndex];
 }
 
 export function monthEnd(key: string): string {
   return addDays(`${shiftMonth(key, 1)}-01`, -1);
 }
 
-/** "৬ নভেম্বর" (adds the year when it isn't the current one). */
+/** "৬ নভেম্বর" or "6 November" (adds the year when it isn't the current one). */
 export function formatDate(s: string, withYear?: boolean): string {
   if (!isValidDate(s)) return "";
   const [y, m, d] = ymd(s);
   const showYear = withYear ?? y !== new Date().getFullYear();
+  if (getLang() === "en") return localizeDigits(`${d} ${MONTHS_EN[m]}${showYear ? ` ${y}` : ""}`);
   return localizeDigits(`${d} ${MONTHS[m]}${showYear ? ` ${y}` : ""}`);
 }
 
 export function formatDateLong(s: string): string {
   const d = fromISO(s);
+  if (getLang() === "en") return `${WEEKDAYS_FULL_EN[d.getDay()]}, ${formatDate(s, true)}`;
   return `${WEEKDAYS[d.getDay()]}বার, ${formatDate(s, true)}`;
 }
 
-/** আজ / গতকাল / আগামীকাল / ৬ নভেম্বর */
+/** আজ / গতকাল / আগামীকাল or Today / Yesterday / Tomorrow */
 export function relativeDate(s: string): string {
   const diff = daysBetween(todayISO(), s);
-  if (diff === 0) return "আজ";
-  if (diff === -1) return "গতকাল";
-  if (diff === 1) return "আগামীকাল";
+  const en = getLang() === "en";
+  if (diff === 0) return en ? "Today" : "আজ";
+  if (diff === -1) return en ? "Yesterday" : "গতকাল";
+  if (diff === 1) return en ? "Tomorrow" : "আগামীকাল";
   return formatDate(s);
 }
 
 export function dueLabel(due: string): { text: string; overdue: boolean; soon: boolean } {
   const diff = daysBetween(todayISO(), due);
-  if (diff < 0) return { text: `${localizeDigits(String(-diff))} দিন দেরি`, overdue: true, soon: false };
-  if (diff === 0) return { text: "আজই শেষ দিন", overdue: false, soon: true };
-  if (diff === 1) return { text: "আগামীকাল", overdue: false, soon: true };
-  if (diff <= 3) return { text: `${localizeDigits(String(diff))} দিন বাকি`, overdue: false, soon: true };
+  const en = getLang() === "en";
+  if (diff < 0) {
+    return {
+      text: en ? `${localizeDigits(String(-diff))}d overdue` : `${localizeDigits(String(-diff))} দিন দেরি`,
+      overdue: true,
+      soon: false,
+    };
+  }
+  if (diff === 0) return { text: en ? "Due today" : "আজই শেষ দিন", overdue: false, soon: true };
+  if (diff === 1) return { text: en ? "Tomorrow" : "আগামীকাল", overdue: false, soon: true };
+  if (diff <= 3) {
+    return {
+      text: en ? `${localizeDigits(String(diff))}d left` : `${localizeDigits(String(diff))} দিন বাকি`,
+      overdue: false,
+      soon: true,
+    };
+  }
   return { text: formatDate(due), overdue: false, soon: false };
 }
 
 export function greeting(): string {
   const h = new Date().getHours();
+  if (getLang() === "en") {
+    if (h < 5) return "Good night";
+    if (h < 12) return "Good morning";
+    if (h < 17) return "Good afternoon";
+    if (h < 20) return "Good evening";
+    return "Good night";
+  }
   if (h < 4) return "শুভ রাত্রি";
   if (h < 12) return "শুভ সকাল";
   if (h < 16) return "শুভ দুপুর";
@@ -120,11 +156,10 @@ export function greeting(): string {
 }
 
 const BN_MONTHS = ["বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন", "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র"];
+const BN_MONTHS_EN = ["Boishakh", "Joishtho", "Asharh", "Shrabon", "Bhadro", "Ashwin", "Kartik", "Ogrohayon", "Poush", "Magh", "Falgun", "Choitro"];
 
 /**
- * Bangla calendar (বঙ্গাব্দ) as revised in Bangladesh in 2019: the year starts on 14 April;
- * the first six months have 31 days, the next four 30, ফাল্গুন 29 (30 in a Gregorian leap
- * year) and চৈত্র 30. So 16 December is always ১ পৌষ and 14 February ১ ফাল্গুন.
+ * Bangla calendar (বঙ্গাব্দ) as revised in Bangladesh in 2019: the year starts on 14 April.
  */
 export function banglaDate(s: string): { day: number; month: string; year: number; text: string } {
   const [y, m, d] = ymd(s);
@@ -135,10 +170,21 @@ export function banglaDate(s: string): { day: number; month: string; year: numbe
   let i = 0;
   while (i < 11 && rest >= lengths[i]) rest -= lengths[i++];
   const year = startYear - 593;
-  return { day: rest + 1, month: BN_MONTHS[i], year, text: localizeDigits(`${rest + 1} ${BN_MONTHS[i]} ${year}`) };
+  const month = getLang() === "en" ? BN_MONTHS_EN[i] : BN_MONTHS[i];
+  return { day: rest + 1, month, year, text: localizeDigits(`${rest + 1} ${month} ${year}`) };
 }
 
-/** Time of day used for the painted scene and the greeting. */
+/** Atmospheric time-of-day band for watercolor lighting. */
+export type DayBand = "morning" | "day" | "golden" | "night";
+
+export function dayBand(now = new Date()): DayBand {
+  const h = now.getHours();
+  if (h >= 19 || h < 5) return "night";
+  if (h >= 5 && h < 9) return "morning";
+  if (h >= 16 && h < 19) return "golden";
+  return "day";
+}
+
 export function isNight(now = new Date()): boolean {
   const h = now.getHours();
   return h >= 19 || h < 5;
