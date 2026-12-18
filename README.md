@@ -42,3 +42,5 @@ npm run typecheck
 ## পুরোনো সংস্করণ থেকে
 
 স্টোরেজ কী অপরিবর্তিত (`hishab:ledger:v1`, `hishab:settings` …), স্কিমা ১-ই আছে — পুরোনো ইনস্টল একই ঠিকানায় খুললে ডেটা হুবহু থাকে। সিঙ্কের ফেলে যাওয়া কী (`hishab:ledger-id`, `hishab:server-version`) প্রথম বুটে মুছে যায়। পুরোনো লিংক (`/dues`, `/transactions?new=1`) নিজে থেকে hash route-এ বদলে যায়।
+
+<!-- Hishab 3.2 -->
