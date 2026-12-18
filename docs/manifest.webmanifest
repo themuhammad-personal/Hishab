@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "হিসাব — Hishab",
+  "short_name": "হিসাব",
+  "description": "আপনার খাতা, আপনার যন্ত্রে — বাংলা-প্রথম, পুরোপুরি অফলাইন ব্যক্তিগত হিসাব।",
+  "lang": "bn-BD",
+  "dir": "ltr",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f2e9",
+  "theme_color": "#f6f2e9",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "নতুন হিসাব", "short_name": "নতুন হিসাব", "url": "./#/?new=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "বাকির খাতা", "short_name": "বাকি", "url": "./#/dues", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "মুনশিকে বলুন", "short_name": "মুনশি", "url": "./#/?munshi=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}
