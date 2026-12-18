@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect } from "react";
 import { initInstall } from "./install";
 
@@ -20,7 +21,7 @@ export function useOffline(toast: (message: string, opts?: { action?: { label: s
       // The first controller after install is not an "update"; only announce replacements.
       if (!hadController || announced) return;
       announced = true;
-      toast("হিসাবের নতুন সংস্করণ প্রস্তুত", { action: { label: "রিলোড", run: () => window.location.reload() } });
+      toast(tr("হিসাবের নতুন সংস্করণ প্রস্তুত"), { action: { label: tr("রিলোড"), run: () => window.location.reload() } });
     };
     sw.addEventListener("controllerchange", onControllerChange);
     let check: (() => void) | null = null;

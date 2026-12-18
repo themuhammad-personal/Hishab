@@ -7,6 +7,7 @@
  *  3. Safety: every change is a draft with before → after lines; nothing
  *     applies until the user confirms, and low confidence asks instead.
  */
+import { tb, tr } from "./i18n";
 import { uid } from "./defaults";
 import { suggestIcon } from "./iconmap";
 import {
@@ -62,9 +63,6 @@ type DraftBase =
       qtyMilli?: number | null; unit?: string | null;
       summary: string; lines: DraftLine[] }
   | { type: "todo-toggle"; id: string; todoId: string; done: boolean; summary: string; lines: DraftLine[] }
-  | { type: "todo-edit"; id: string; todoId: string;
-      patch: { title?: string; estimate?: number | null; qtyMilli?: number | null; unit?: string | null; priority?: Priority; dueDate?: string | null };
-      summary: string; lines: DraftLine[] }
   | { type: "todo-delete"; id: string; todoId: string; summary: string; lines: DraftLine[] }
   | { type: "wallet-save"; id: string; walletId?: string; name: string; walletType: WalletType;
       openingPoisha: number; color: string; summary: string; lines: DraftLine[] }
@@ -389,14 +387,14 @@ export function vary(text: string, options: string[]): string {
   for (const ch of text) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
   return options[h % options.length];
 }
-const DRAFT_OK = [
+export const DRAFT_OK = [
   "খসড়া করে দিয়েছি — মিলিয়ে নিয়ে নিশ্চিত করুন।",
   "এই নিন খসড়া। ঠিক থাকলে নিশ্চিত করুন।",
   "বুঝেছি। খসড়াটা দেখে নিন, তারপর নিশ্চিত করুন।",
   "হয়ে গেছে প্রায় — খসড়া মিলিয়ে নিশ্চিত করুন।",
 ];
 
-const INTENT_LABEL: Record<Intent, string> = {
+export const INTENT_LABEL: Record<Intent, string> = {
   add_expense: "খরচ যোগ", add_income: "আয় যোগ", add_due: "বাকি যোগ", pay_due: "বাকি পরিশোধ",
   edit_tx: "হিসাব এডিট", delete_tx: "হিসাব মোছা", transfer: "ওয়ালেট ট্রান্সফার", set_budget: "বাজেট",
   query_balance: "ব্যালান্স জানা", query_expense: "খরচ জানা", query_due: "বাকি জানা",
@@ -412,7 +410,7 @@ export function parseAssistant(
   input: string, ledger: Ledger, d: Derived, today = todayISO(), ctx?: AssistantContext,
 ): Reply {
   const text = normalizeDigits(input).trim();
-  if (!text) return { text: "কী হিসাব করতে চান লিখুন। যেমন: “আজ বাজারে ৫০০ টাকা খরচ”।" };
+  if (!text) return { text: tr("কী হিসাব করতে চান লিখুন। যেমন: “আজ বাজারে ৫০০ টাকা খরচ”।") };
 
   // “১০০০ টাকার বাজার, ৬০০ দিলাম”: one entry with a part-payment — not two commands.
   const partial = splitPartial(text);
@@ -430,12 +428,12 @@ export function parseAssistant(
         dr.paidAmount = partial.paid;
         dr.walletId = wallet.id;
         dr.dueDate = dr.dueDate ?? due;
-        dr.summary = income ? "নতুন আয় (আংশিক পাওয়া)" : "নতুন খরচ (আংশিক পরিশোধ)";
+        dr.summary = income ? tb("নতুন আয় (আংশিক পাওয়া)", "New income (part received)") : tb("নতুন খরচ (আংশিক পরিশোধ)", "New expense (part paid)");
         dr.lines = [
-          ...dr.lines.filter(([k]) => k !== "ওয়ালেট" && k !== "অবস্থা" && k !== "শেষ তারিখ"),
-          [income ? "এখন পেলাম" : "এখন দিলাম", `${formatMoney(partial.paid)} · ${wallet.name}`],
-          ["বাকি থাকবে", formatMoney(partial.total - partial.paid)],
-          ...(dr.dueDate ? [["শেষ তারিখ", formatDate(dr.dueDate)] as DraftLine] : []),
+          ...dr.lines.filter(([k]) => k !== tr("ওয়ালেট") && k !== tr("অবস্থা") && k !== tr("শেষ তারিখ")),
+          [income ? tr("এখন পেলাম") : tr("এখন দিলাম"), `${formatMoney(partial.paid)} · ${wallet.name}`],
+          [tr("বাকি থাকবে"), formatMoney(partial.total - partial.paid)],
+          ...(dr.dueDate ? [[tr("শেষ তারিখ"), formatDate(dr.dueDate)] as DraftLine] : []),
         ];
         return r;
       }
@@ -450,7 +448,7 @@ export function parseAssistant(
     const drafts = replies.flatMap((r) => (r.draft ? [r.draft] : []));
     if (drafts.length > 1) {
       return {
-        text: `${drafts.length}টি কাজের খসড়া করেছি। প্রতিটি মিলিয়ে নিশ্চিত করুন।`,
+        text: tr("{0}টি কাজের খসড়া করেছি। প্রতিটি মিলিয়ে নিশ্চিত করুন।", drafts.length),
         draft: drafts[0], drafts,
       };
     }
@@ -494,32 +492,32 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
     ...base,
     ask: amount.multiple ? undefined : "amount",
     text: amount.multiple
-      ? "একাধিক সংখ্যা পেয়েছি, কোনটি টাকার পরিমাণ বুঝতে পারিনি। টাকার পাশে “টাকা” বা “৳” লিখুন।"
-      : "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০",
+      ? tr("একাধিক সংখ্যা পেয়েছি, কোনটি টাকার পরিমাণ বুঝতে পারিনি। টাকার পাশে “টাকা” বা “৳” লিখুন।")
+      : tr("পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০"),
   });
 
   // Low confidence on a mutating intent: ask, don't guess.
   const MUTATING: Intent[] = ["add_expense", "add_income", "add_due", "pay_due", "edit_tx", "delete_tx", "transfer", "set_budget", "wallet_manage", "category_manage"];
   const amountIntents: Intent[] = ["add_expense", "add_income", "add_due"];
   if (amount.poisha == null && !amount.multiple && (amountIntents.includes(intent) || amountIntents.includes(guess.second.intent))) {
-    return { ...base, ask: "amount", text: "পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০" };
+    return { ...base, ask: "amount", text: tr("পরিমাণটা কত? শুধু সংখ্যাটা লিখলেই হবে, যেমন: ৫০০") };
   }
   // Honest about a small model: when it is not sure what was said, it says so instead of
   // answering with a confident-sounding line. Curated knowledge still answers if it matches.
   const CHATTY = /^(chat_|finance_|app_chat|help_other)/;
   if (guess.confidence < 0.32 && CHATTY.test(intent) && !learned) {
     const k = knowledgeAnswer(text);
-    if (k) return { ...base, text: k.answer, suggest: k.suggest };
+    if (k) return { ...base, text: tr(k.answer), suggest: k.suggest };
     return {
       ...base,
-      text: "কথাটা ঠিক ধরতে পারিনি। আমি ছোট একটা অফলাইন মডেল — হিসাবের কথা (খরচ, আয়, বাকি, বাজেট, ওয়ালেট) সবচেয়ে ভালো বুঝি। একটু অন্যভাবে লিখবেন?",
+      text: tr("কথাটা ঠিক ধরতে পারিনি। আমি ছোট একটা অফলাইন মডেল — হিসাবের কথা (খরচ, আয়, বাকি, বাজেট, ওয়ালেট) সবচেয়ে ভালো বুঝি। একটু অন্যভাবে লিখবেন?"),
       suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "তুমি কী কী করতে পারো"],
     };
   }
   if (guess.confidence < 0.3 && MUTATING.includes(intent) && !has(DELETE_WORDS) && !has(PAY_WORDS)) {
     return {
       ...base,
-      text: `ঠিক বুঝতে পারিনি — আপনি কি “${INTENT_LABEL[intent]}” নাকি “${INTENT_LABEL[guess.second.intent]}” করতে চাইছেন? আরেকটু স্পষ্ট করে লিখুন।`,
+      text: tr("ঠিক বুঝতে পারিনি — আপনি কি “{0}” নাকি “{1}” করতে চাইছেন? আরেকটু স্পষ্ট করে লিখুন।", tr(INTENT_LABEL[intent]), tr(INTENT_LABEL[guess.second.intent])),
       suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "বিকাশে কত টাকা আছে", "করিমের বাকি শোধ করলাম ২০০ টাকা"],
     };
   }
@@ -532,28 +530,28 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "মোট ব্যালান্স কত", "এই মাসে কত খরচ হলো"] };
     case "chat_datetime": {
       const now = new Date();
-      return { ...base, text: `আজ ${formatDate(todayISO())}, এখন সময় ${now.toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" })}।` };
+      return { ...base, text: tr("আজ {0}, এখন সময় {1}।", formatDate(todayISO()), now.toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" })) };
     }
     case "chat_maths": {
       const m = text.match(/([\d.]+)\s*(?:গুণ|\*|x|×)\s*([\d.]+)/) || text.match(/([\d.]+)\s*(?:যোগ|\+)\s*([\d.]+)/) || text.match(/([\d.]+)\s*(?:বিয়োগ|-)\s*([\d.]+)/) || text.match(/([\d.]+)\s*(?:ভাগ|\/)\s*([\d.]+)/);
       if (m) {
         const a = parseFloat(m[1]), b = parseFloat(m[2]);
         const r = /গুণ|\*|x|×/.test(text) ? a * b : /যোগ|\+/.test(text) ? a + b : /বিয়োগ|-/.test(text) ? a - b : b !== 0 ? a / b : NaN;
-        if (Number.isFinite(r)) return { ...base, text: `${m[1]} আর ${m[2]}-এর হিসাব: ${Number.isInteger(r) ? r : r.toFixed(2)}।` };
+        if (Number.isFinite(r)) return { ...base, text: tr("{0} আর {1}-এর হিসাব: {2}।", m[1], m[2], Number.isInteger(r) ? r : r.toFixed(2)) };
       }
-      return { ...base, text: "গণিতটা আরেকটু স্পষ্ট করে লিখুন, যেমন: “সাত গুণ আট” বা “৫০০ + ৩০০”।" };
+      return { ...base, text: tr("গণিতটা আরেকটু স্পষ্ট করে লিখুন, যেমন: “সাত গুণ আট” বা “৫০০ + ৩০০”।") };
     }
     case "finance_advice": case "app_chat": {
       const k = knowledgeAnswer(text);
-      if (k) return { ...base, text: k.answer, suggest: k.suggest };
+      if (k) return { ...base, text: tr(k.answer), suggest: k.suggest };
       return { ...base, text: chatReply("chat_smalltalk", text) };
     }
     case "help_other": {
       const k = knowledgeAnswer(text);
-      if (k) return { ...base, text: k.answer, suggest: k.suggest };
+      if (k) return { ...base, text: tr(k.answer), suggest: k.suggest };
       return {
         ...base,
-        text: "আমি খাতার সব কাজ লিখে করতে পারি: খরচ/আয় যোগ, বাকি ও পরিশোধ, এডিট, মোছা, ট্রান্সফার, বাজেট, কেনার তালিকা, ওয়ালেট/ক্যাটাগরি, আর হিসাব জানা। যেমন: “রিকশা ভাড়া ৮০ টাকা”, “ওই খরচটা ৬০০ করো”, “বিকাশে কত আছে”, “এই মাসে কত খরচ হলো”।",
+        text: tr("আমি খাতার সব কাজ লিখে করতে পারি: খরচ/আয় যোগ, বাকি ও পরিশোধ, এডিট, মোছা, ট্রান্সফার, বাজেট, কেনার তালিকা, ওয়ালেট/ক্যাটাগরি, আর হিসাব জানা। যেমন: “রিকশা ভাড়া ৮০ টাকা”, “ওই খরচটা ৬০০ করো”, “বিকাশে কত আছে”, “এই মাসে কত খরচ হলো”।"),
         suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "কার কাছে কত বাকি আছে"],
       };
     }
@@ -561,10 +559,10 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const mentioned = mentionedWallets(text, wallets);
       if (mentioned.length === 1) {
         const w = mentioned[0];
-        return { ...base, answer: true, text: `${w.name}-এ আছে ${formatMoney(d.balances.get(w.id) ?? 0)}।` };
+        return { ...base, answer: true, text: tr("{0}-এ আছে {1}।", w.name, formatMoney(d.balances.get(w.id) ?? 0)) };
       }
       const lines = wallets.map((w) => `${w.name}: ${formatMoney(d.balances.get(w.id) ?? 0)}`).join(" · ");
-      return { ...base, answer: true, text: `মোট ব্যালান্স ${formatMoney(totalBalance(ledger, d))}। ${lines}` };
+      return { ...base, answer: true, text: tr("মোট ব্যালান্স {0}। {1}", formatMoney(totalBalance(ledger, d)), lines) };
     }
 
     case "query_expense": {
@@ -573,57 +571,58 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const catPick = pickCategory(tokens, cats.filter((c) => c.kind === "expense"));
       if (catPick.category && scoreName(tokens, catPick.category.name) > 0) {
         const spend = categorySpend(d, month).find((x) => x.categoryId === catPick.category!.id);
-        return { ...base, answer: true, text: `${monthLabel(month)}-এ ${catPick.category.name}-এ খরচ হয়েছে ${formatMoney(spend?.amount ?? 0)}।` };
+        return { ...base, answer: true, text: tr("{0}-এ {1}-এ খরচ হয়েছে {2}।", monthLabel(month), catPick.category.name, formatMoney(spend?.amount ?? 0)) };
       }
       if (/বড়|boro|biggest/.test(lower)) {
         const top = d.active.filter((t) => t.kind === "expense" && monthKeyOf(t.date) === month)
           .sort((a, b) => b.amount - a.amount)[0];
-        return { ...base, answer: true, text: top ? `সবচেয়ে বড় খরচ: ${top.title} — ${formatMoney(top.amount)} (${formatDate(top.date)})।` : "এই মাসে এখনো কোনো খরচ নেই।" };
+        return { ...base, answer: true, text: top ? tr("সবচেয়ে বড় খরচ: {0} — {1} ({2})।", top.title, formatMoney(top.amount), formatDate(top.date)) : tr("এই মাসে এখনো কোনো খরচ নেই।") };
       }
       const prev = monthSummary(d, shiftMonth(month, -1));
       const top = categorySpend(d, month)[0];
       const topName = top ? d.catById.get(top.categoryId)?.name : null;
       const diff = s.expenseTotal - prev.expenseTotal;
       const cmp = prev.expenseTotal > 0
-        ? ` আগের মাসের তুলনায় ${formatMoney(Math.abs(diff))} ${diff > 0 ? "বেশি" : diff < 0 ? "কম" : "সমান"}।`
+        ? tb(` আগের মাসের তুলনায় ${formatMoney(Math.abs(diff))} ${diff > 0 ? "বেশি" : diff < 0 ? "কম" : "সমান"}।`,
+            diff === 0 ? " The same as the month before." : ` ${formatMoney(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than the month before.`)
         : "";
       return {
         ...base, answer: true,
-        text: `${monthLabel(month)}-এ মোট খরচ ${formatMoney(s.expenseTotal)}, আয় ${formatMoney(s.incomeTotal)}।${cmp}${topName ? ` সবচেয়ে বেশি গেছে ${topName}-এ (${formatMoney(top.amount)})।` : ""}`,
+        text: tr("{0}-এ মোট খরচ {1}, আয় {2}।{3}{4}", monthLabel(month), formatMoney(s.expenseTotal), formatMoney(s.incomeTotal), cmp, topName ? tr(" সবচেয়ে বেশি গেছে {0}-এ ({1})।", topName, formatMoney(top.amount)) : ""),
         suggest: ["সবচেয়ে বড় খরচ কোনটা", "বিকাশে কত টাকা আছে", "কার কাছে কত বাকি আছে"],
       };
     }
 
     case "query_due": {
       const items = dueItems(d).filter((i) => i.remaining > 0);
-      if (!items.length) return { ...base, text: "এখন কোনো বাকি খোলা নেই।" };
+      if (!items.length) return { ...base, text: tr("এখন কোনো বাকি খোলা নেই।") };
       const totals = openDueTotals(items);
       const top = items.slice(0, 5).map((i) => `${i.tx.party || i.tx.title}: ${formatMoney(i.remaining)}`).join(" · ");
       return {
         ...base, answer: true,
-        text: `মোট পাবেন ${formatMoney(totals.receivable)}, দিতে হবে ${formatMoney(totals.payable)}। ${top}`,
+        text: tr("মোট পাবেন {0}, দিতে হবে {1}। {2}", formatMoney(totals.receivable), formatMoney(totals.payable), top),
       };
     }
 
     case "delete_tx": {
       if (!has(DELETE_WORDS) && guess.confidence < 0.5) {
-        return { ...base, text: "মুছতে চাইলে স্পষ্ট করে লিখুন, যেমন: “চাল ৫০০ টাকা বাদ দিন”।" };
+        return { ...base, text: tr("মুছতে চাইলে স্পষ্ট করে লিখুন, যেমন: “চাল ৫০০ টাকা বাদ দিন”।") };
       }
       const cands = findTx(tokens, d, amount.poisha, ctx);
       if (cands.length !== 1) {
         return {
           ...base,
           text: cands.length === 0
-            ? "কোন লেনদেন মুছব বুঝতে পারিনি। লেনদেনের নাম বা পরিমাণ লিখুন।"
-            : `${cands.length}টি লেনদেন মিলেছে। পরিমাণসহ লিখুন, যেমন “${cands[0].title} ${cands[0].amount / 100} টাকা মুছুন”।`,
+            ? tr("কোন লেনদেন মুছব বুঝতে পারিনি। লেনদেনের নাম বা পরিমাণ লিখুন।")
+            : tr("{0}টি লেনদেন মিলেছে। পরিমাণসহ লিখুন, যেমন “{1} {2} টাকা মুছুন”।", cands.length, cands[0].title, cands[0].amount / 100),
           suggest: cands.slice(0, 4).map((t) => `${t.title} ${t.amount / 100} টাকা মুছুন`),
         };
       }
       const tx = cands[0];
       return {
-        ...base, text: "মুছে ফেলার খসড়া করেছি। নিশ্চিত না করলে কিছুই মুছবে না।",
-        draft: { type: "delete", id: uid(), txId: tx.id, summary: "লেনদেন মুছে ফেলা",
-          lines: [["শিরোনাম", tx.title], ["পরিমাণ", formatMoney(tx.amount)], ["তারিখ", formatDate(tx.date)]] },
+        ...base, text: tr("মুছে ফেলার খসড়া করেছি। নিশ্চিত না করলে কিছুই মুছবে না।"),
+        draft: { type: "delete", id: uid(), txId: tx.id, summary: tr("লেনদেন মুছে ফেলা"),
+          lines: [[tr("শিরোনাম"), tx.title], [tr("পরিমাণ"), formatMoney(tx.amount)], [tr("তারিখ"), formatDate(tx.date)]] },
       };
     }
 
@@ -633,46 +632,46 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         return {
           ...base,
           text: cands.length === 0
-            ? "কোন হিসাবটা এডিট করব বুঝতে পারিনি। নামসহ লিখুন, যেমন: “বাজারের হিসাবটা ৫৫০ টাকা করো”।"
-            : `${cands.length}টি হিসাব মিলেছে — কোনটা এডিট করব? নাম বা পরিমাণসহ লিখুন।`,
+            ? tr("কোন হিসাবটা এডিট করব বুঝতে পারিনি। নামসহ লিখুন, যেমন: “বাজারের হিসাবটা ৫৫০ টাকা করো”।")
+            : tr("{0}টি হিসাব মিলেছে — কোনটা এডিট করব? নাম বা পরিমাণসহ লিখুন।", cands.length),
           suggest: cands.slice(0, 4).map((t) => `${t.title} হিসাবটা এডিট করো`),
         };
       }
       const tx = cands[0];
       const patch: Extract<Draft, { type: "edit" }>["patch"] = {};
-      const lines: DraftLine[] = [["হিসাব", tx.title]];
+      const lines: DraftLine[] = [[tr("হিসাব"), tx.title]];
       if (amount.poisha != null && amount.poisha !== tx.amount) {
         patch.amount = amount.poisha;
-        lines.push(["পরিমাণ", `${formatMoney(tx.amount)} → ${formatMoney(amount.poisha)}`]);
+        lines.push([tr("পরিমাণ"), `${formatMoney(tx.amount)} → ${formatMoney(amount.poisha)}`]);
         const paidSoFar = d.paidByTx.get(tx.id) ?? 0;
         if (amount.poisha > paidSoFar && paidSoFar > 0) {
-          lines.push(["সতর্কতা", `পরিশোধ হয়েছে ${formatMoney(paidSoFar)} — বাকি ${formatMoney(amount.poisha - paidSoFar)} বাকি হিসেবে থাকবে`]);
+          lines.push([tr("সতর্কতা"), tr("পরিশোধ হয়েছে {0} — বাকি {1} বাকি হিসেবে থাকবে", formatMoney(paidSoFar), formatMoney(amount.poisha - paidSoFar))]);
         }
       }
       const catPick = pickCategory(tokens, cats.filter((c) => c.kind === tx.kind));
       if (catPick.category && catPick.category.id !== tx.categoryId && scoreName(tokens, catPick.category.name) > 0) {
         patch.categoryId = catPick.category.id;
-        lines.push(["ক্যাটাগরি", `${d.catById.get(tx.categoryId)?.name ?? "—"} → ${catPick.category.name}`]);
+        lines.push([tr("ক্যাটাগরি"), `${d.catById.get(tx.categoryId)?.name ?? "—"} → ${catPick.category.name}`]);
       }
       const walletPick = pickWallet(tokens, wallets);
       if (walletPick.wallet && walletPick.wallet.id !== tx.walletId && mentionedWallets(text, wallets).length) {
         patch.walletId = walletPick.wallet.id;
-        lines.push(["ওয়ালেট", walletPick.wallet.name]);
+        lines.push([tr("ওয়ালেট"), walletPick.wallet.name]);
       }
       if (date !== today && date !== tx.date) {
         patch.date = date;
-        lines.push(["তারিখ", `${formatDate(tx.date)} → ${formatDate(date)}`]);
+        lines.push([tr("তারিখ"), `${formatDate(tx.date)} → ${formatDate(date)}`]);
       }
       if (!Object.keys(patch).length) {
         return {
           ...base,
-          text: `“${tx.title}” হিসাবটা পেয়েছি। কী বদলাব — পরিমাণ, তারিখ, নাম, ক্যাটাগরি নাকি ওয়ালেট? যেমন: “${tx.title} হিসাবটা ৫৫০ টাকা করো”। চাইলে পুরো ফর্মটাও খুলে দিতে পারি।`,
+          text: tr("“{0}” হিসাবটা পেয়েছি। কী বদলাব — পরিমাণ, তারিখ, নাম, ক্যাটাগরি নাকি ওয়ালেট? যেমন: “{1} হিসাবটা ৫৫০ টাকা করো”। চাইলে পুরো ফর্মটাও খুলে দিতে পারি।", tx.title, tx.title),
           suggest: [`${tx.title} হিসাবের ফর্ম খোলো`],
         };
       }
       return {
-        ...base, text: vary(text, DRAFT_OK),
-        draft: { type: "edit", id: uid(), txId: tx.id, patch, summary: "হিসাব এডিট", lines },
+        ...base, text: tr(vary(text, DRAFT_OK)),
+        draft: { type: "edit", id: uid(), txId: tx.id, patch, summary: tr("হিসাব এডিট"), lines },
       };
     }
 
@@ -684,7 +683,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         const names = [...new Set(open.map((t) => t.party || t.title))].slice(0, 5);
         return {
           ...base,
-          text: open.length === 0 ? "এখন কোনো বাকি খোলা নেই।" : "কোন বাকি পরিশোধ করব নিশ্চিত হতে পারিনি। দোকান বা ব্যক্তির নাম লিখুন।",
+          text: open.length === 0 ? tr("এখন কোনো বাকি খোলা নেই।") : tr("কোন বাকি পরিশোধ করব নিশ্চিত হতে পারিনি। দোকান বা ব্যক্তির নাম লিখুন।"),
           suggest: names.map((n) => `${n}-কে পরিশোধ`),
         };
       }
@@ -692,22 +691,22 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const tx = cands[0];
       const remaining = remainingOf(d, tx);
       const pay = amount.poisha ?? remaining;
-      if (pay <= 0 || pay > remaining) return { ...base, text: `পরিশোধের পরিমাণ বাকির মধ্যে হতে হবে। বাকি আছে ${formatMoney(remaining)}।` };
+      if (pay <= 0 || pay > remaining) return { ...base, text: tr("পরিশোধের পরিমাণ বাকির মধ্যে হতে হবে। বাকি আছে {0}।", formatMoney(remaining)) };
       const picked = pickWallet(tokens, wallets);
       const wallet = picked.wallet ?? (picked.ambiguous.length ? null : defaultWallet);
       if (!wallet) {
         return {
           ...base,
           ask: "wallet",
-          text: picked.ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${picked.ambiguous.map((w) => w.name).join(", ")}। একটি বেছে নিন।` : "কোন ওয়ালেট থেকে পরিশোধ করব?",
+          text: picked.ambiguous.length ? tr("একাধিক ওয়ালেট মিলেছে: {0}। একটি বেছে নিন।", picked.ambiguous.map((w) => w.name).join(", ")) : tr("কোন ওয়ালেট থেকে পরিশোধ করব?"),
           suggest: (picked.ambiguous.length ? picked.ambiguous : wallets).map((w) => `${text} ${w.name} থেকে`),
         };
       }
       return {
-        ...base, text: vary(text, DRAFT_OK),
-        draft: { type: "pay", id: uid(), txId: tx.id, walletId: wallet.id, amount: pay, date, summary: "বাকি পরিশোধ",
-          lines: [["দোকান/ব্যক্তি", tx.party || tx.title], ["বাকি ছিল", formatMoney(remaining)],
-            ["এখন পরিশোধ", formatMoney(pay)], ["ওয়ালেট", wallet.name], ["পরে বাকি থাকবে", formatMoney(remaining - pay)]] },
+        ...base, text: tr(vary(text, DRAFT_OK)),
+        draft: { type: "pay", id: uid(), txId: tx.id, walletId: wallet.id, amount: pay, date, summary: tr("বাকি পরিশোধ"),
+          lines: [[tr("দোকান/ব্যক্তি"), tx.party || tx.title], [tr("বাকি ছিল"), formatMoney(remaining)],
+            [tr("এখন পরিশোধ"), formatMoney(pay)], [tr("ওয়ালেট"), wallet.name], [tr("পরে বাকি থাকবে"), formatMoney(remaining - pay)]] },
       };
     }
 
@@ -717,16 +716,16 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       if (mentioned.length < 2) {
         return {
           ...base,
-          text: "কোন ওয়ালেট থেকে কোন ওয়ালেটে পাঠাবেন? যেমন: “ব্যাংক থেকে বিকাশে ৫০০০ টাকা”।",
+          text: tr("কোন ওয়ালেট থেকে কোন ওয়ালেটে পাঠাবেন? যেমন: “ব্যাংক থেকে বিকাশে ৫০০০ টাকা”।"),
           suggest: wallets.slice(0, 3).map((w) => `${w.name} থেকে বিকাশে ${amount.poisha! / 100} টাকা`),
         };
       }
       const [from, to] = mentioned;
       return {
-        ...base, text: vary(text, DRAFT_OK),
+        ...base, text: tr(vary(text, DRAFT_OK)),
         draft: { type: "transfer", id: uid(), fromWalletId: from.id, toWalletId: to.id, amount: amount.poisha, date,
-          summary: "ওয়ালেট ট্রান্সফার",
-          lines: [["থেকে", from.name], ["যাবে", to.name], ["পরিমাণ", formatMoney(amount.poisha)], ["তারিখ", formatDate(date)]] },
+          summary: tr("ওয়ালেট ট্রান্সফার"),
+          lines: [[tr("থেকে"), from.name], [tr("যাবে"), to.name], [tr("পরিমাণ"), formatMoney(amount.poisha)], [tr("তারিখ"), formatDate(date)]] },
       };
     }
 
@@ -736,11 +735,11 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const catPick = pickCategory(tokens, cats.filter((c) => c.kind === "expense"));
       const category = catPick.category && scoreName(tokens, catPick.category.name) > 0 ? catPick.category : null;
       return {
-        ...base, text: "বাজেটের খসড়া করেছি। মিলিয়ে নিয়ে নিশ্চিত করুন।",
+        ...base, text: tr("বাজেটের খসড়া করেছি। মিলিয়ে নিয়ে নিশ্চিত করুন।"),
         draft: { type: "budget", id: uid(), monthKey, categoryId: category?.id ?? null, limit: amount.poisha,
-          summary: category ? `${category.name} বাজেট` : "মাসিক বাজেট",
-          lines: [["মাস", monthLabel(monthKey)], ...(category ? [["ক্যাটাগরি", category.name] as DraftLine] : []),
-            ["সীমা", formatMoney(amount.poisha)]] },
+          summary: category ? tr("{0} বাজেট", category.name) : tr("মাসিক বাজেট"),
+          lines: [[tr("মাস"), monthLabel(monthKey)], ...(category ? [[tr("ক্যাটাগরি"), category.name] as DraftLine] : []),
+            [tr("সীমা"), formatMoney(amount.poisha)]] },
       };
     }
 
@@ -750,12 +749,12 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const qty = extractQty(text);
       const title = titleFrom(text, new Set([...amount.tokensUsed, ...(qty ? tokenize(qty.raw) : [])]), [...nameTokens(category.name), "তালিকা", "তালিকায়", "লিস্ট", "লিস্টে", "ফর্দ", "list", "কেনার", "কিনতে", "হবে", "লিখে", "রাখো", "যোগ"]) || category.name;
       return {
-        ...base, text: "কেনার তালিকায় যোগের খসড়া করেছি।",
+        ...base, text: tr("কেনার তালিকায় যোগের খসড়া করেছি।"),
         draft: { type: "todo-add", id: uid(), title, categoryId: category.id, estimate: amount.poisha,
           qtyMilli: qty?.qtyMilli ?? null, unit: qty?.unit ?? null,
-          summary: "কেনার তালিকা",
-          lines: [["জিনিস", title], ...(qty ? [["মাপ", `${formatQuantity(qty.qtyMilli)} ${qty.unit}`] as DraftLine] : []), ["ক্যাটাগরি", category.name],
-            ...(amount.poisha ? [["আনুমানিক দাম", formatMoney(amount.poisha)] as DraftLine] : [])] },
+          summary: tr("কেনার তালিকা"),
+          lines: [[tr("জিনিস"), title], ...(qty ? [[tr("মাপ"), `${formatQuantity(qty.qtyMilli)} ${qty.unit}`] as DraftLine] : []), [tr("ক্যাটাগরি"), category.name],
+            ...(amount.poisha ? [[tr("আনুমানিক দাম"), formatMoney(amount.poisha)] as DraftLine] : [])] },
       };
     }
 
@@ -765,15 +764,15 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       if (cands.length !== 1) {
         return {
           ...base,
-          text: open.length === 0 ? "কেনার তালিকায় বাকি কিছু নেই।" : "কোন জিনিসটা কেনা হয়েছে বুঝতে পারিনি। নামসহ লিখুন।",
+          text: open.length === 0 ? tr("কেনার তালিকায় বাকি কিছু নেই।") : tr("কোন জিনিসটা কেনা হয়েছে বুঝতে পারিনি। নামসহ লিখুন।"),
           suggest: open.slice(0, 4).map((t) => `${t.title} কেনা হয়ে গেছে`),
         };
       }
       const todo: Todo = cands[0];
       return {
-        ...base, text: "কেনা সম্পন্নের খসড়া করেছি।",
-        draft: { type: "todo-toggle", id: uid(), todoId: todo.id, done: true, summary: "কেনা সম্পন্ন",
-          lines: [["জিনিস", todo.title], ["অবস্থা", "বাকি → কেনা হয়েছে"]] },
+        ...base, text: tr("কেনা সম্পন্নের খসড়া করেছি।"),
+        draft: { type: "todo-toggle", id: uid(), todoId: todo.id, done: true, summary: tr("কেনা সম্পন্ন"),
+          lines: [[tr("জিনিস"), todo.title], [tr("অবস্থা"), tr("বাকি → কেনা হয়েছে")]] },
       };
     }
 
@@ -783,10 +782,10 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       if (archive && mentioned.length >= 1) {
         const w = mentioned[0];
         return {
-          ...base, text: "ওয়ালেট আর্কাইভের খসড়া করেছি।",
+          ...base, text: tr("ওয়ালেট আর্কাইভের খসড়া করেছি।"),
           draft: { type: "wallet-archive", id: uid(), walletId: w.id, archived: !w.archived,
-            summary: w.archived ? "ওয়ালেট ফিরিয়ে আনা" : "ওয়ালেট আর্কাইভ",
-            lines: [["ওয়ালেট", w.name], ["অবস্থা", w.archived ? "আর্কাইভ → সক্রিয়" : "সক্রিয় → আর্কাইভ"]] },
+            summary: w.archived ? tr("ওয়ালেট ফিরিয়ে আনা") : tr("ওয়ালেট আর্কাইভ"),
+            lines: [[tr("ওয়ালেট"), w.name], [tr("অবস্থা"), w.archived ? tr("আর্কাইভ → সক্রিয়") : tr("সক্রিয় → আর্কাইভ")]] },
         };
       }
       const typeGuess: [RegExp, WalletType, string][] = [
@@ -797,10 +796,10 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const name = titleFrom(text, amount.tokensUsed, ["ওয়ালেট", "wallet", "নতুন", "বানাও", "খুলো", "যোগ", "নামে", "notun", "banao", "khulo"]) ||
         (found ? { bkash: "বিকাশ", nagad: "নগদ", rocket: "রকেট", bank: "ব্যাংক হিসাব", cash: "নগদ টাকা", custom: "নতুন ওয়ালেট" }[found[1]] : "নতুন ওয়ালেট");
       return {
-        ...base, text: "নতুন ওয়ালেটের খসড়া করেছি।",
+        ...base, text: tr("নতুন ওয়ালেটের খসড়া করেছি।"),
         draft: { type: "wallet-save", id: uid(), name, walletType: found?.[1] ?? "custom",
-          openingPoisha: amount.poisha ?? 0, color: found?.[2] ?? "#37474F", summary: "নতুন ওয়ালেট",
-          lines: [["নাম", name], ["শুরুর ব্যালান্স", formatMoney(amount.poisha ?? 0)]] },
+          openingPoisha: amount.poisha ?? 0, color: found?.[2] ?? "#37474F", summary: tr("নতুন ওয়ালেট"),
+          lines: [[tr("নাম"), name], [tr("শুরুর ব্যালান্স"), formatMoney(amount.poisha ?? 0)]] },
       };
     }
 
@@ -810,18 +809,18 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       if (archive && catPick.category) {
         const c = catPick.category;
         return {
-          ...base, text: "ক্যাটাগরি আর্কাইভের খসড়া করেছি।",
+          ...base, text: tr("ক্যাটাগরি আর্কাইভের খসড়া করেছি।"),
           draft: { type: "category-archive", id: uid(), categoryId: c.id, archived: !c.archived,
-            summary: c.archived ? "ক্যাটাগরি ফিরিয়ে আনা" : "ক্যাটাগরি আর্কাইভ",
-            lines: [["ক্যাটাগরি", c.name], ["অবস্থা", c.archived ? "আর্কাইভ → সক্রিয়" : "সক্রিয় → আর্কাইভ"]] },
+            summary: c.archived ? tr("ক্যাটাগরি ফিরিয়ে আনা") : tr("ক্যাটাগরি আর্কাইভ"),
+            lines: [[tr("ক্যাটাগরি"), c.name], [tr("অবস্থা"), c.archived ? tr("আর্কাইভ → সক্রিয়") : tr("সক্রিয় → আর্কাইভ")]] },
         };
       }
       const kind: Kind = has(INCOME_WORDS) ? "income" : "expense";
       const name = titleFrom(text, amount.tokensUsed, ["ক্যাটাগরি", "category", "নতুন", "বানাও", "খুলো", "নামে", "ভাগ", "notun", "banao", "khulo"]) || "নতুন ক্যাটাগরি";
       return {
-        ...base, text: "নতুন ক্যাটাগরির খসড়া করেছি।",
+        ...base, text: tr("নতুন ক্যাটাগরির খসড়া করেছি।"),
         draft: { type: "category-save", id: uid(), name, kind, color: "#5B6B3A", icon: suggestIcon(name) ?? "tag",
-          summary: "নতুন ক্যাটাগরি", lines: [["নাম", name], ["ধরন", kind === "income" ? "আয়" : "খরচ"]] },
+          summary: tr("নতুন ক্যাটাগরি"), lines: [[tr("নাম"), name], [tr("ধরন"), kind === "income" ? tr("আয়") : tr("খরচ")]] },
       };
     }
 
@@ -829,45 +828,45 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       if (/রিসেট|reset|সব মুছ|ডেটা মুছ/.test(lower)) {
         return {
           ...base,
-          text: "সব ডেটা মোছার মতো বিপজ্জনক কাজ আমি সরাসরি করি না। সেটিংস পেজে গিয়ে সতর্কতা পড়ে নিজে নিশ্চিত করতে হবে।",
-          draft: { type: "navigate", id: uid(), path: "/settings", summary: "সেটিংসে যাওয়া", lines: [["পেজ", "সেটিংস"]] },
+          text: tr("সব ডেটা মোছার মতো বিপজ্জনক কাজ আমি সরাসরি করি না। সেটিংস পেজে গিয়ে সতর্কতা পড়ে নিজে নিশ্চিত করতে হবে।"),
+          draft: { type: "navigate", id: uid(), path: "/settings", summary: tr("সেটিংসে যাওয়া"), lines: [[tr("পেজ"), tr("সেটিংস")]] },
         };
       }
       if (/ডার্ক|dark|রাতের মোড|অন্ধকার/.test(lower)) {
         const off = /বন্ধ|off|লাইট|light/.test(lower);
         return {
-          ...base, text: "থিম বদলের খসড়া করেছি।",
+          ...base, text: tr("থিম বদলের খসড়া করেছি।"),
           draft: { type: "settings", id: uid(), patch: { theme: off ? "light" : "dark" },
-            summary: "থিম", lines: [["থিম", off ? "হালকা" : "গাঢ় (ডার্ক)"]] },
+            summary: tr("থিম"), lines: [[tr("থিম"), off ? tr("হালকা") : tr("গাঢ় (ডার্ক)")]] },
         };
       }
       if (/সংখ্যা|digit|ইংরেজি সংখ্যা|বাংলা সংখ্যা/.test(lower)) {
         const en = /ইংরেজি|english|en/.test(lower);
         return {
-          ...base, text: "সংখ্যার ধরন বদলের খসড়া করেছি।",
+          ...base, text: tr("সংখ্যার ধরন বদলের খসড়া করেছি।"),
           draft: { type: "settings", id: uid(), patch: { digits: en ? "en" : "bn" },
-            summary: "সংখ্যার ধরন", lines: [["সংখ্যা", en ? "English (123)" : "বাংলা (১২৩)"]] },
+            summary: tr("সংখ্যার ধরন"), lines: [[tr("সংখ্যা"), en ? "English (123)" : tr("বাংলা (১২৩)")]] },
         };
       }
       const pages: [RegExp, string, string][] = [
-        [/রিপোর্ট|report/, "/reports", "রিপোর্ট"], [/বাকি|due/, "/dues", "বাকির খাতা"],
-        [/ওয়ালেট|wallet/, "/wallets", "ওয়ালেট"], [/বাজেট|budget/, "/budget", "বাজেট"],
-        [/কেনার|shopping|তালিকা/, "/shopping", "কেনার তালিকা"], [/লেনদেন|transaction/, "/transactions", "লেনদেন"],
-        [/ক্যাটাগরি|category/, "/categories", "ক্যাটাগরি"], [/সেটিংস|settings|ব্যাকআপ|backup/, "/settings", "সেটিংস"],
-        [/হোম|home/, "/", "হোম"],
+        [/রিপোর্ট|report/, "/reports", tr("রিপোর্ট")], [/বাকি|due/, "/dues", tr("বাকির খাতা")],
+        [/ওয়ালেট|wallet/, "/wallets", tr("ওয়ালেট")], [/বাজেট|budget/, "/budget", tr("বাজেট")],
+        [/কেনার|shopping|তালিকা/, "/shopping", tr("কেনার তালিকা")], [/লেনদেন|transaction/, "/transactions", tr("লেনদেন")],
+        [/ক্যাটাগরি|category/, "/categories", tr("ক্যাটাগরি")], [/সেটিংস|settings|ব্যাকআপ|backup/, "/settings", tr("সেটিংস")],
+        [/হোম|home/, "/", tr("হোম")],
       ];
       const page = pages.find(([re]) => re.test(lower));
       // No page was actually named: do not wander off to Settings on a guess.
       if (!page) {
         return {
           ...base,
-          text: "কথাটা ঠিক ধরতে পারিনি। আমি ছোট একটা অফলাইন মডেল — হিসাবের কথা (খরচ, আয়, বাকি, বাজেট, ওয়ালেট) সবচেয়ে ভালো বুঝি। একটু অন্যভাবে লিখবেন?",
+          text: tr("কথাটা ঠিক ধরতে পারিনি। আমি ছোট একটা অফলাইন মডেল — হিসাবের কথা (খরচ, আয়, বাকি, বাজেট, ওয়ালেট) সবচেয়ে ভালো বুঝি। একটু অন্যভাবে লিখবেন?"),
           suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "তুমি কী কী করতে পারো"],
         };
       }
       return {
-        ...base, text: `${page[2]} পেজে যাওয়ার খসড়া করেছি।`,
-        draft: { type: "navigate", auto: true, id: uid(), path: page[1], summary: "পেজে যাওয়া", lines: [["পেজ", page[2]]] },
+        ...base, text: tr("{0} পেজে যাওয়ার খসড়া করেছি।", page[2]),
+        draft: { type: "navigate", auto: true, id: uid(), path: page[1], summary: tr("পেজে যাওয়া"), lines: [[tr("পেজ"), page[2]]] },
       };
     }
 
@@ -883,8 +882,8 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         return {
           ...base, ask: "category",
           text: catPick.ambiguous.length
-            ? `একাধিক ক্যাটাগরি মিলেছে: ${catPick.ambiguous.map((c) => c.name).join(", ")}।`
-            : "ক্যাটাগরি বুঝতে পারিনি। ক্যাটাগরির নাম লিখুন।",
+            ? tr("একাধিক ক্যাটাগরি মিলেছে: {0}।", catPick.ambiguous.map((c) => c.name).join(", "))
+            : tr("ক্যাটাগরি বুঝতে পারিনি। ক্যাটাগরির নাম লিখুন।"),
           suggest: (catPick.ambiguous.length ? catPick.ambiguous : pool).slice(0, 6).map((c) => `${text} (${c.name})`),
         };
       }
@@ -896,7 +895,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
         if (!wallet) {
           return {
             ...base, ask: "wallet",
-            text: pick.ambiguous.length ? `একাধিক ওয়ালেট মিলেছে: ${pick.ambiguous.map((w) => w.name).join(", ")}।` : "কোন ওয়ালেট ব্যবহার করব?",
+            text: pick.ambiguous.length ? tr("একাধিক ওয়ালেট মিলেছে: {0}।", pick.ambiguous.map((w) => w.name).join(", ")) : tr("কোন ওয়ালেট ব্যবহার করব?"),
             suggest: (pick.ambiguous.length ? pick.ambiguous : wallets).map((w) => `${text} ${w.name}`),
           };
         }
@@ -906,18 +905,18 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       const skip = new Set([...amount.tokensUsed, ...(qty ? tokenize(qty.raw) : []), "তারিখ", "তারিখে", ...Object.keys(MONTH_INDEX)]);
       const title = titleFrom(text, skip, ownTokens) || category.name;
       return {
-        ...base, text: vary(text, DRAFT_OK),
+        ...base, text: tr(vary(text, DRAFT_OK)),
         draft: {
           type: "add", id: uid(), kind, title, amount: amount.poisha, categoryId: category.id,
           walletId: wallet?.id ?? null, date, paid: !isDue, party: isDue ? title : null,
           qtyMilli: qty?.qtyMilli ?? null, unit: qty?.unit ?? null,
-          summary: isDue ? "নতুন বাকি" : kind === "expense" ? "নতুন খরচ" : "নতুন আয়",
+          summary: isDue ? tr("নতুন বাকি") : kind === "expense" ? tr("নতুন খরচ") : tr("নতুন আয়"),
           lines: [
-            ["ধরন", isDue ? (kind === "expense" ? "বাকি (দিতে হবে)" : "বাকি (পাবেন)") : kind === "expense" ? "খরচ" : "আয়"],
-            ["শিরোনাম", title], ["পরিমাণ", formatMoney(amount.poisha)],
-            ...(qty ? [["মাপ", `${formatQuantity(qty.qtyMilli)} ${qty.unit}`] as DraftLine] : []),
-            ["ক্যাটাগরি", category.name], ["তারিখ", formatDate(date)],
-            isDue ? ["অবস্থা", "বাকি (এখনো মেটেনি)"] : ["ওয়ালেট", wallet!.name],
+            [tr("ধরন"), isDue ? (kind === "expense" ? tr("বাকি (দিতে হবে)") : tr("বাকি (পাবেন)")) : kind === "expense" ? tr("খরচ") : tr("আয়")],
+            [tr("শিরোনাম"), title], [tr("পরিমাণ"), formatMoney(amount.poisha)],
+            ...(qty ? [[tr("মাপ"), `${formatQuantity(qty.qtyMilli)} ${qty.unit}`] as DraftLine] : []),
+            [tr("ক্যাটাগরি"), category.name], [tr("তারিখ"), formatDate(date)],
+            isDue ? [tr("অবস্থা"), tr("বাকি (এখনো মেটেনি)")] : [tr("ওয়ালেট"), wallet!.name],
           ],
         },
       };

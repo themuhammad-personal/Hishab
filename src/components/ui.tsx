@@ -3,114 +3,32 @@ import {
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from "react";
 import { useBackClose } from "@/lib/backstack";
-import { getLang } from "@/lib/i18n";
-import { formatMoney } from "@/lib/money";
+import { addDays, formatDate, todayISO } from "@/lib/dates";
+import { WALLET_TYPES } from "@/lib/defaults";
+import { tb, tn } from "@/lib/i18n";
+import { formatMoney, formatNumber, parseTaka, poishaToInput } from "@/lib/money";
+import type { Wallet } from "@/lib/types";
 import { Icon } from "./Icon";
 
 export function cx(...a: (string | false | null | undefined)[]) {
   return a.filter(Boolean).join(" ");
 }
 
+/** Public file under the app's base path, so the build runs from any folder on any static host. */
 export const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
 
-export type ArtName = "khata" | "bag" | "bank" | "munshi";
+/** A short tick in the hand on phones that can give one; silent everywhere else. */
+export function haptic(ms = 8) {
+  try { navigator.vibrate?.(ms); } catch { /* not supported */ }
+}
 
-/**
- * Handcrafted watercolor-and-ink SVG spot illustrations (zero photorealistic images,
- * zero human faces, crisp at any Retina DPI, adaptive to light & dark themes).
- */
-export function Art({ name, width = 124, className }: { name: ArtName; width?: number; className?: string }) {
-  const id = useId();
-  return (
-    <svg
-      width={width}
-      height={width}
-      viewBox="0 0 160 160"
-      aria-hidden="true"
-      focusable="false"
-      className={cx("pointer-events-none select-none", className)}
-    >
-      <defs>
-        <radialGradient id={`${id}wash`} cx="50%" cy="54%" r="48%">
-          <stop offset="0%" stopColor="var(--gold)" stopOpacity="0.24" />
-          <stop offset="60%" stopColor="var(--primary)" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${id}gold`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fff1b8" />
-          <stop offset="50%" stopColor="#dfb042" />
-          <stop offset="100%" stopColor="#94620d" />
-        </linearGradient>
-      </defs>
+export type ArtName = "pouch" | "bag" | "scale" | "chest" | "desk";
+const ART_SIZE: Record<ArtName, [number, number]> = { pouch: [320, 289], bag: [320, 319], scale: [320, 265], chest: [320, 306], desk: [320, 213] };
 
-      <circle cx="80" cy="84" r="70" fill={`url(#${id}wash)`} />
-
-      {name === "khata" && (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          {/* Crimson cloth-bound Bengali accounting khata tied with cream cord */}
-          <rect x="34" y="28" width="84" height="106" rx="10" fill="#a23326" stroke="#5b1810" strokeWidth="2.2" />
-          <rect x="46" y="28" width="72" height="106" rx="6" fill="#ba4133" opacity="0.55" />
-          <path d="M46 28v106" stroke="#f2cf7e" strokeWidth="2.2" />
-          <path d="M34 80h84M78 28v106" stroke="#f5e7c4" strokeWidth="2" strokeDasharray="4 3" />
-          <circle cx="78" cy="80" r="11" fill={`url(#${id}gold)`} stroke="#5c3a04" strokeWidth="1.5" />
-          {/* Golden fountain pen resting diagonally */}
-          <g transform="translate(106 38) rotate(24)">
-            <rect x="-5" y="0" width="10" height="68" rx="4" fill="#0d5a42" stroke="#062c20" strokeWidth="1.8" />
-            <path d="M-5 68L0 86L5 68Z" fill={`url(#${id}gold)`} stroke="#5c3a04" strokeWidth="1.4" />
-            <rect x="-5" y="14" width="10" height="5" fill={`url(#${id}gold)`} />
-          </g>
-        </g>
-      )}
-
-      {name === "bank" && (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          {/* Traditional painted Bengali terracotta piggy bank (মাটির ব্যাংক) */}
-          <ellipse cx="80" cy="96" rx="48" ry="38" fill="#c46238" stroke="#6d2d14" strokeWidth="2.4" />
-          <path d="M36 90q44 16 88 0M36 106q44 16 88 0" fill="none" stroke="#f6d88a" strokeWidth="2.2" strokeDasharray="5 4" />
-          <path d="M64 62h32" stroke="#4d1d0c" strokeWidth="4.5" />
-          <path d="M56 128l-4 14M104 128l4 14" stroke="#6d2d14" strokeWidth="4" />
-          {/* Gleaming coins hovering above */}
-          <circle cx="80" cy="36" r="14" fill={`url(#${id}gold)`} stroke="#634005" strokeWidth="1.8" />
-          <circle cx="80" cy="36" r="9.5" fill="none" stroke="#fff6d0" strokeWidth="1" strokeDasharray="2 2.5" />
-          <circle cx="118" cy="126" r="11" fill={`url(#${id}gold)`} stroke="#634005" strokeWidth="1.6" />
-          <circle cx="42" cy="128" r="9" fill={`url(#${id}gold)`} stroke="#634005" strokeWidth="1.6" />
-        </g>
-      )}
-
-      {name === "bag" && (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          {/* Woven natural jute bazar basket with fresh produce */}
-          <path d="M50 66C55 32 105 32 110 66" fill="none" stroke="#996b30" strokeWidth="4.5" />
-          {/* Fresh leafy greens & red tomatoes */}
-          <path d="M52 68q-14-26 10-38q14 18 4 38Z" fill="#2a7c58" stroke="#13452f" strokeWidth="1.8" />
-          <path d="M84 68q-4-32 22-40q8 22-8 40Z" fill="#3b9468" stroke="#13452f" strokeWidth="1.8" />
-          <circle cx="72" cy="60" r="13" fill="#c94632" stroke="#6f1f14" strokeWidth="1.8" />
-          <circle cx="98" cy="62" r="11" fill="#db7c32" stroke="#7a3c0e" strokeWidth="1.8" />
-          {/* Woven basket body */}
-          <path d="M32 68h96l-12 58a12 12 0 0 1-12 10H56a12 12 0 0 1-12-10L32 68Z" fill="#d9b272" stroke="#7a5624" strokeWidth="2.2" />
-          <path d="M38 88h84M42 108h76M64 68l4 68M96 68l-4 68" stroke="#8f6529" strokeWidth="1.6" opacity="0.7" />
-        </g>
-      )}
-
-      {name === "munshi" && (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          {/* Munshi's desk emblem: red khata, brass lotus inkwell, golden quill & round spectacles */}
-          <rect x="28" y="88" width="104" height="36" rx="8" fill="#a23326" stroke="#5c1a12" strokeWidth="2.2" />
-          <path d="M38 106h84" stroke="#f5d58b" strokeWidth="1.8" strokeDasharray="5 4" />
-          {/* Round brass spectacles */}
-          <g stroke="#d49e2d" strokeWidth="3.2" fill="#0d5a42" fillOpacity="0.22">
-            <circle cx="62" cy="68" r="16" />
-            <circle cx="98" cy="68" r="16" />
-            <path d="M78 68q2-4 4 0" fill="none" />
-          </g>
-          {/* Brass inkwell & golden quill nib */}
-          <path d="M112 22c-16 5-30 18-38 36l-6 19 19-7c16-9 26-25 25-48Z" fill={`url(#${id}gold)`} stroke="#5c3a04" strokeWidth="1.8" />
-          <path d="M68 77 94 51" stroke="#5c3a04" strokeWidth="1.8" />
-          <circle cx="86" cy="59" r="3" fill="#5c3a04" />
-        </g>
-      )}
-    </svg>
-  );
+/** One of the small watercolour still lifes. Decorative: hidden from assistive tech. */
+export function Art({ name, width = 132, className }: { name: ArtName; width?: number; className?: string }) {
+  const [w, h] = ART_SIZE[name];
+  return <img src={asset(`art/${name}.webp`)} alt="" aria-hidden="true" width={width} height={Math.round((width * h) / w)} loading="lazy" decoding="async" draggable={false} className={cx("pointer-events-none select-none", className)} />;
 }
 
 /* ---------------- buttons ---------------- */
@@ -124,10 +42,10 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = "primary", size = "md", icon, full, className, children, ...rest }: BtnProps) {
   const v = {
-    primary: "bg-primary text-onprimary hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_8px_16px_-10px_var(--primary)]",
+    primary: "bg-primary text-onprimary hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_8px_16px_-10px_var(--primary)]",
     soft: "bg-primarysoft text-primary hover:brightness-95",
     ghost: "text-primary hover:bg-primarysoft",
-    outline: "border border-line bg-surface/90 text-ink hover:bg-surface2",
+    outline: "border border-line bg-surface text-ink hover:bg-surface2",
     danger: "bg-rose text-paper hover:brightness-110",
   }[variant];
   const s = { sm: "h-10 px-4 text-[14px]", md: "h-12 px-5 text-[15px]", lg: "h-14 px-6 text-[16px]" }[size];
@@ -151,7 +69,7 @@ export function IconButton({ icon, label, className, size = 22, ...rest }: Butto
       {...rest}
       aria-label={label}
       title={label}
-      className={cx("press grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink hover:bg-surface2 active:scale-90", className)}
+      className={cx("press grid h-12 w-12 shrink-0 place-items-center rounded-full text-ink hover:bg-surface2 active:scale-90", className)}
     >
       <Icon name={icon} size={size} />
     </button>
@@ -161,17 +79,18 @@ export function IconButton({ icon, label, className, size = 22, ...rest }: Butto
 /* ---------------- surfaces ---------------- */
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={cx("glass-card rounded-[20px] border border-line shadow-card", className)}>
+    <div {...rest} className={cx("rounded-[20px] border border-line bg-surface shadow-card", className)}>
       {children}
     </div>
   );
 }
 
+/** Section heading: a dab of paint with the section's mark, the title on a dry brush stroke, an optional quiet action. */
 export function SectionTitle({ children, action, icon }: { children: ReactNode; action?: ReactNode; icon?: string }) {
   return (
-    <div className="mb-3 mt-8 flex items-center gap-2.5 first:mt-0">
-      {icon && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-goldsoft text-goldink"><Icon name={icon} size={17} /></span>}
-      <h2 className="min-w-0 flex-1 truncate text-[18px] font-semibold leading-tight">{children}</h2>
+    <div className="mb-3.5 mt-9 flex min-h-9 items-center gap-2.5">
+      {icon && <span className="dab h-8 w-8" style={{ ["--c" as string]: "var(--gold)" }}><Icon name={icon} size={17} /></span>}
+      <div className="min-w-0 flex-1"><h2 className="brush max-w-full truncate align-bottom text-[18.5px] font-semibold leading-tight">{children}</h2></div>
       {action}
     </div>
   );
@@ -181,39 +100,34 @@ export function Money({ value, className, sign, symbol }: { value: number; class
   return <span className={cx("num", className)}>{formatMoney(value, { sign, symbol })}</span>;
 }
 
+/** A category's mark: its icon on a dab of its own colour, edge dried darker like real paint. */
 export function CategoryBadge({ color, icon, size = 48 }: { color: string; icon: string; size?: number }) {
   return (
-    <span
-      className="grid shrink-0 place-items-center rounded-full"
-      style={{
-        width: size, height: size,
-        background: `color-mix(in srgb, ${color} 15%, var(--surface))`,
-        color: `color-mix(in srgb, ${color} 74%, var(--ink))`,
-        boxShadow: `inset 0 0 0 1.5px color-mix(in srgb, ${color} 34%, transparent), inset 0 0 0 3.5px color-mix(in srgb, ${color} 15%, var(--surface)), inset 0 0 0 4.5px color-mix(in srgb, ${color} 20%, transparent)`,
-      }}
-    >
+    <span className="dab" style={{ width: size, height: size, ["--c" as string]: color }}>
       <Icon name={icon} size={Math.round(size * 0.46)} />
     </span>
   );
 }
 
+/** Progress painted with one stroke of the brush. */
 export function ProgressBar({ percent, tone = "primary", height = 10 }: { percent: number; tone?: "primary" | "gold" | "rose"; height?: number }) {
   const color = { primary: "var(--primary)", gold: "var(--gold)", rose: "var(--rose)" }[tone];
   return (
     <div className="w-full overflow-hidden rounded-full bg-surface2" style={{ height }} role="progressbar" aria-valuenow={Math.min(percent, 100)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="anim-grow-x h-full rounded-full" style={{ width: `${Math.min(100, Math.max(percent > 0 ? 2 : 0, percent))}%`, background: color }} />
+      <div className="anim-grow-x h-full rounded-full" style={{ width: `${Math.min(100, Math.max(percent > 0 ? 3 : 0, percent))}%`, background: `linear-gradient(90deg, color-mix(in srgb, ${color} 72%, transparent), ${color})` }} />
     </div>
   );
 }
 
+/** A blank state: a small painting, one line of what goes here, one way forward. */
 export function EmptyState({ icon, art, title, body, action }: { icon?: string; art?: ArtName; title: string; body?: string; action?: ReactNode }) {
   return (
-    <div className="anim-rise flex flex-col items-center px-6 py-9 text-center">
-      {art ? <Art name={art} width={126} className="mb-3 drop-shadow-[0_10px_12px_rgba(12,44,32,.14)]" /> : icon ? (
-        <span className="mb-4 grid h-16 w-16 place-items-center rounded-[22px] bg-primarysoft text-primary"><Icon name={icon} size={30} /></span>
+    <div className="anim-rise flex flex-col items-center px-6 py-10 text-center">
+      {art ? <Art name={art} width={136} className="mb-4" /> : icon ? (
+        <span className="dab mb-4 h-16 w-16"><Icon name={icon} size={30} /></span>
       ) : null}
-      <p className="serif text-[20px] font-semibold">{title}</p>
-      {body && <p className="mt-1.5 max-w-[20rem] text-[14.5px] leading-relaxed text-muted">{body}</p>}
+      <p className="serif text-[19px] font-semibold">{title}</p>
+      {body && <p className="mt-1.5 max-w-[19rem] text-[14.5px] leading-relaxed text-muted">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -248,7 +162,7 @@ export function Field({ label, error, hint, children, className }: { label: stri
 }
 
 const control =
-  "w-full rounded-[14px] border border-line bg-surface px-4 text-[16px] text-ink shadow-[inset_0_1px_2px_rgba(12,44,32,.06)] transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25";
+  "w-full rounded-[14px] border border-line bg-solid px-4 text-[16px] text-ink shadow-[inset_0_1px_2px_rgba(27,42,51,.06)] transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25";
 
 export function TextInput({ className, invalid, ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   return <input {...rest} aria-invalid={invalid || undefined} className={cx(control, "h-12", invalid && "border-rose", className)} />;
@@ -257,14 +171,14 @@ export function TextInput({ className, invalid, ...rest }: InputHTMLAttributes<H
 export function MoneyInput({ className, invalid, ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   return (
     <div className="relative">
-      <span className="num pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[20px] font-bold text-primary/80">৳</span>
+      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[17px] font-semibold text-muted">৳</span>
       <input
         inputMode="decimal"
         autoComplete="off"
         enterKeyHint="done"
         {...rest}
         aria-invalid={invalid || undefined}
-        className={cx(control, "num h-12 pl-10 font-semibold", invalid && "border-rose", className)}
+        className={cx(control, "num h-12 pl-9 font-semibold", invalid && "border-rose", className)}
       />
     </div>
   );
@@ -285,9 +199,111 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
   );
 }
 
+/**
+ * The amount is the hero of every money form: large serif figures on a wash of the form's
+ * colour, with quick steps that add to what is already there (৫০০ + ১০০ + ৫০ = ৬৫০ in three
+ * taps, no keyboard). Bangla or Latin digits are both accepted.
+ */
+export function AmountField({ label, value, onChange, error, hint, tone = "primary", autoFocus, steps = [50, 100, 500, 1000], display, id }: {
+  label: string; value: string; onChange: (v: string) => void; error?: string | null; hint?: string;
+  tone?: "primary" | "rose" | "leaf" | "gold" | "blue"; autoFocus?: boolean; steps?: number[]; id?: string;
+  /** Show a computed amount instead of the input (quantity × unit price). */
+  display?: string;
+}) {
+  const auto = useId();
+  const fid = id ?? auto;
+  const bump = (taka: number) => {
+    haptic();
+    onChange(poishaToInput((parseTaka(value) ?? 0) + taka * 100));
+  };
+  return (
+    <div>
+      <div className="amount px-4 pb-3 pt-2.5" data-invalid={error ? "true" : undefined} style={{ ["--c" as string]: `var(--${tone})` }}>
+        <label htmlFor={fid} className="block text-[13px] font-semibold text-muted">{label}</label>
+        <div className="flex items-center gap-2">
+          <span className="num text-[30px] font-semibold leading-none opacity-70" aria-hidden="true">৳</span>
+          {display !== undefined ? (
+            <output id={fid} className="num h-14 flex-1 truncate text-[38px] font-semibold leading-[3.5rem]">{display}</output>
+          ) : (
+            <input
+              id={fid} inputMode="decimal" autoComplete="off" enterKeyHint="next" autoFocus={autoFocus} placeholder="০" value={value}
+              onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}
+              className="num h-14 min-w-0 flex-1 text-[38px] font-semibold outline-none"
+            />
+          )}
+          {display === undefined && value !== "" && (
+            <button type="button" onClick={() => onChange("")} aria-label={tb("পরিমাণ মুছুন", "Clear amount")} className="press grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface2"><Icon name="close" size={18} /></button>
+          )}
+        </div>
+        {display === undefined && steps.length > 0 && (
+          <div className="no-scrollbar -mx-1 mt-1 flex gap-1.5 overflow-x-auto px-1" role="group" aria-label={tb("দ্রুত যোগ", "Quick add")}>
+            {steps.map((n) => (
+              <button key={n} type="button" onClick={() => bump(n)} className="press num h-9 shrink-0 rounded-full border border-line bg-solid px-3 text-[13.5px] font-semibold text-ink">+{formatNumber(n)}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      {error ? (
+        <p role="alert" className="mt-1.5 flex items-center gap-1 text-[13px] font-medium text-rose"><Icon name="alert" size={14} /> {error}</p>
+      ) : hint ? <p className="mt-1.5 text-[12.5px] text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+/** Wallets as things you can pick up: a row of pockets, each showing what is in it. */
+export function WalletPicker({ label, wallets, balances, value, onChange, error, exclude }: {
+  label: string; wallets: Wallet[]; balances: Map<string, number>; value: string; onChange: (id: string) => void; error?: string | null; exclude?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label}>
+      <p className="mb-1.5 text-[13px] font-semibold text-muted">{label}</p>
+      <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+        {wallets.filter((w) => w.id !== exclude).map((w) => {
+          const on = w.id === value;
+          const type = WALLET_TYPES.find((x) => x.value === w.type);
+          const bal = balances.get(w.id) ?? 0;
+          return (
+            <button
+              key={w.id} type="button" role="radio" aria-checked={on} onClick={() => { haptic(); onChange(w.id); }}
+              className={cx("press flex min-h-[56px] shrink-0 items-center gap-2.5 rounded-[16px] border py-1.5 pl-2 pr-3.5 text-left", on ? "border-primary bg-primarysoft shadow-[inset_0_0_0_1px_var(--primary)]" : "border-line bg-solid")}
+            >
+              <span className="dab h-10 w-10" style={{ ["--c" as string]: w.color }}><Icon name={type?.icon ?? "wallet"} size={18} /></span>
+              <span className="leading-tight">
+                <span className="block max-w-[8.5rem] truncate text-[14px] font-semibold">{tn(w.name)}</span>
+                <span className={cx("num block text-[12.5px]", bal < 0 ? "text-rose" : "text-muted")}>{formatMoney(bal)}</span>
+              </span>
+              {on && <Icon name="check" size={17} strokeWidth={2.6} className="text-primary" />}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p role="alert" className="mt-1 flex items-center gap-1 text-[13px] font-medium text-rose"><Icon name="alert" size={14} /> {error}</p>}
+    </div>
+  );
+}
+
+/** A date, with the two answers that cover most entries one tap away. */
+export function DateField({ label, value, onChange, error, quick = true, max, min }: { label: string; value: string; onChange: (v: string) => void; error?: string | null; quick?: boolean; max?: string; min?: string }) {
+  const today = todayISO();
+  const yesterday = addDays(today, -1);
+  const chip = (d: string, text: string) => (
+    <button type="button" onClick={() => { haptic(); onChange(d); }} aria-pressed={value === d}
+      className={cx("press h-12 shrink-0 rounded-[14px] border px-4 text-[14.5px] font-semibold", value === d ? "border-primary bg-primarysoft text-primary" : "border-line bg-solid text-ink")}>{text}</button>
+  );
+  return (
+    <Field label={label} error={error}>
+      <div className="flex gap-2">
+        {quick && chip(today, tb("আজ", "Today"))}
+        {quick && chip(yesterday, tb("গতকাল", "Yesterday"))}
+        <TextInput type="date" value={value} max={max ?? "2100-12-31"} min={min} onChange={(e) => onChange(e.target.value)} aria-label={value ? `${label}: ${formatDate(value, true)}` : label} className="num min-w-0 flex-1" />
+      </div>
+    </Field>
+  );
+}
+
 export function Segmented<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; badge?: string | number }[]; className?: string }) {
   return (
-    <div role="tablist" className={cx("grid gap-1 rounded-[16px] bg-surface2 p-1 shadow-[inset_0_1px_2px_rgba(12,44,32,.08)]", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0,1fr))` }}>
+    <div role="tablist" className={cx("grid gap-1 rounded-[16px] bg-surface2 p-1 shadow-[inset_0_1px_2px_rgba(34,20,10,.08)]", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0,1fr))` }}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -297,7 +313,7 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
           onClick={() => onChange(o.value)}
           className={cx(
             "h-11 rounded-[12px] px-2 text-[14.5px] font-semibold transition",
-            value === o.value ? "bg-surface text-primary shadow-[0_2px_6px_-2px_rgba(12,44,32,.22)]" : "text-muted hover:text-ink",
+            value === o.value ? "bg-surface text-primary shadow-[0_1px_3px_rgba(34,20,10,.16)]" : "text-muted hover:text-ink",
           )}
         >
           {o.label}
@@ -320,23 +336,11 @@ export function ChipRow<T extends string>({ value, onChange, options }: { value:
             onClick={() => onChange(o.value)}
             aria-pressed={on}
             className={cx(
-              "press inline-flex min-h-[44px] items-center gap-2 rounded-[14px] border px-3 text-[14px] font-semibold transition",
-              on
-                ? "border-primary bg-primarysoft text-primary shadow-[0_2px_8px_-4px_var(--primary)]"
-                : "border-line bg-surface text-ink hover:bg-surface2",
+              "press inline-flex min-h-[44px] items-center gap-1.5 rounded-[14px] border px-3.5 text-[14.5px] font-medium",
+              on ? "border-primary bg-primarysoft text-primary" : "border-line bg-surface text-ink hover:bg-surface2",
             )}
           >
-            {o.icon && (
-              <span
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-full"
-                style={{
-                  background: o.color ? `color-mix(in srgb, ${o.color} 18%, var(--surface))` : "var(--surface2)",
-                  color: o.color ?? "var(--primary)",
-                }}
-              >
-                <Icon name={o.icon} size={14} />
-              </span>
-            )}
+            {o.icon && <span style={{ color: o.color }}><Icon name={o.icon} size={17} /></span>}
             {o.label}
           </button>
         );
@@ -348,6 +352,7 @@ export function ChipRow<T extends string>({ value, onChange, options }: { value:
 /* ---------------- sheet / modal ---------------- */
 export function Sheet({ title, subtitle, onClose, children, footer, wide }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
   useEffect(() => {
@@ -363,6 +368,7 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return closeRef.current();
       if (e.key !== "Tab" || !panel) return;
+      // keep keyboard focus inside the dialog
       const items = [...panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")];
       if (!items.length) return;
       const first = items[0];
@@ -372,17 +378,42 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
     };
     window.addEventListener("keydown", onKey);
     const first = panel?.querySelector<HTMLElement>("input:not([type=hidden]), textarea, select");
+    // only auto-focus with a physical keyboard; on phones it would pop the keyboard up uninvited
+    // an `autoFocus` field (e.g. the amount in a new entry) already holds focus — leave it alone
     if (panel?.contains(document.activeElement)) {
       /* keep */
     } else if (first && window.matchMedia("(pointer:fine)").matches) first.focus();
     else panel?.focus();
+
+    // The on-screen keyboard: keep the sheet inside what is actually visible (iOS does not
+    // resize the layout for the keyboard), and bring the field being typed in into view.
+    const wrap = wrapRef.current;
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!wrap || !vv) return;
+      wrap.style.height = `${vv.height}px`;
+      wrap.style.top = `${vv.offsetTop}px`;
+    };
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    fit();
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (!el.matches?.("input, textarea, select") || !window.matchMedia("(pointer:coarse)").matches) return;
+      window.setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 280);
+    };
+    panel?.addEventListener("focusin", onFocusIn);
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      panel?.removeEventListener("focusin", onFocusIn);
       previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, []);
 
+  // swipe the handle/header down to dismiss (phones only)
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (window.matchMedia("(min-width: 768px)").matches || (e.target as HTMLElement).closest("button")) return;
@@ -411,7 +442,7 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+    <div ref={wrapRef} className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
       <div className="anim-fade absolute inset-0 bg-[var(--scrim)]" onClick={onClose} aria-hidden="true" />
       <div
         ref={ref}
@@ -420,25 +451,26 @@ export function Sheet({ title, subtitle, onClose, children, footer, wide }: { ti
         aria-labelledby={titleId}
         tabIndex={-1}
         onAnimationEnd={(e) => {
+          // the entry animation's fill-mode would otherwise pin `transform` and block swipe-to-dismiss
           if (e.target === e.currentTarget) e.currentTarget.classList.remove("anim-sheet");
         }}
         className={cx(
-          "anim-sheet paper relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[26px] border-t border-line/60 shadow-[0_-12px_44px_-10px_rgba(6,24,16,.55)] outline-none md:max-h-[88dvh] md:rounded-[24px] md:border",
+          "anim-sheet paper relative flex max-h-[94%] w-full flex-col overflow-hidden rounded-t-[26px] shadow-[0_-10px_40px_-12px_rgba(8,22,28,.55)] outline-none md:max-h-[88%] md:rounded-[24px]",
           wide ? "md:max-w-2xl" : "md:max-w-lg",
         )}
       >
-        <div onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} className="touch-none select-none border-b border-line/60 md:touch-auto">
-          <div className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-line md:hidden" />
-          <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-3 md:pt-4">
+        <div onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} className="touch-none select-none md:touch-auto">
+          <div className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-muted/35 md:hidden" />
+          <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-3 md:pt-5">
             <div className="min-w-0">
-              <h2 id={titleId} className="display text-[24px] leading-tight text-primary">{title}</h2>
+              <h2 id={titleId} className="display text-[25px] leading-tight text-primary">{title}</h2>
               {subtitle && <p className="mt-0.5 break-words text-[13.5px] text-muted">{subtitle}</p>}
             </div>
-            <IconButton icon="close" label={getLang() === "en" ? "Close" : "বন্ধ করুন"} onClick={onClose} className="-mr-1.5 -mt-1" />
+            <IconButton icon="close" label={tb("বন্ধ করুন", "Close")} onClick={onClose} className="-mr-2 -mt-1" />
           </div>
         </div>
-        <div className="flex-1 overscroll-contain overflow-y-auto px-5 pb-6 pt-4">{children}</div>
-        {footer && <div className="safe-b border-t border-line bg-surface/90 px-5 pt-3 backdrop-blur">{footer}</div>}
+        <div className="flex-1 overscroll-contain overflow-y-auto px-5 pb-5 pt-2">{children}</div>
+        {footer && <div className="safe-b border-t border-line bg-paper/80 px-5 pt-3">{footer}</div>}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { isEn } from "./i18n";
 import type { DigitMode } from "./types";
 
 const BN = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
@@ -49,11 +50,14 @@ export function formatMoney(poisha: number, opts?: { sign?: boolean; symbol?: bo
 }
 
 /** Compact: ৳১.২ লাখ / ৳৩৫ হাজার, for chart labels. */
-export function formatCompact(poisha: number): string {
+export function formatCompact(poisha: number, short = false): string {
   const taka = Math.abs(poisha) / 100;
-  if (taka >= 10000000) return localizeDigits(`৳${trim(taka / 10000000)} কোটি`);
-  if (taka >= 100000) return localizeDigits(`৳${trim(taka / 100000)} লাখ`);
-  if (taka >= 1000) return localizeDigits(`৳${trim(taka / 1000)} হাজার`);
+  const en = isEn();
+  // `short` is for places a word will not fit, such as the label over one bar of a chart
+  const unit = (long: string, bn: string, latin: string) => (en ? latin : short ? bn : ` ${long}`);
+  if (taka >= 10000000) return localizeDigits(`৳${trim(taka / 10000000)}${unit("কোটি", "কো", " crore")}`);
+  if (taka >= 100000) return localizeDigits(`৳${trim(taka / 100000)}${unit("লাখ", "লা", " lakh")}`);
+  if (taka >= 1000) return localizeDigits(`৳${trim(taka / 1000)}${unit("হাজার", "হা", "K")}`);
   return localizeDigits(`৳${Math.round(taka)}`);
 }
 

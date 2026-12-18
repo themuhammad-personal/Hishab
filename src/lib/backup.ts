@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { isValidDate } from "./dates";
 import type { Ledger } from "./types";
 
@@ -21,75 +22,75 @@ export function validateLedger(input: unknown): string[] {
   const fail = (m: string) => {
     if (errors.length < 8) errors.push(m);
   };
-  if (!input || typeof input !== "object") return ["ফাইলের গঠন সঠিক নয়"];
+  if (!input || typeof input !== "object") return [tr("ফাইলের গঠন সঠিক নয়")];
   const l = input as Partial<Ledger>;
   const arrays = ["wallets", "categories", "transactions", "payments", "transfers", "todos", "budgets", "categoryBudgets"] as const;
-  for (const k of arrays) if (!Array.isArray(l[k])) fail(`"${k}" তালিকা পাওয়া যায়নি`);
+  for (const k of arrays) if (!Array.isArray(l[k])) fail(tr("\"{0}\" তালিকা পাওয়া যায়নি", k));
   if (errors.length) return errors;
   const L = l as Ledger;
 
   const unique = (name: string, ids: string[]) => {
-    if (new Set(ids).size !== ids.length) fail(`${name}-এ ডুপ্লিকেট id আছে`);
+    if (new Set(ids).size !== ids.length) fail(tr("{0}-এ ডুপ্লিকেট id আছে", name));
   };
   const walletIds = new Set<string>();
   const catIds = new Map<string, string>();
   for (const w of L.wallets) {
-    if (!isStr(w?.id) || !isStr(w.name) || !isInt(w.openingPoisha)) fail("ওয়ালেটের তথ্য অসম্পূর্ণ");
+    if (!isStr(w?.id) || !isStr(w.name) || !isInt(w.openingPoisha)) fail(tr("ওয়ালেটের তথ্য অসম্পূর্ণ"));
     else walletIds.add(w.id);
   }
   for (const c of L.categories) {
-    if (!isStr(c?.id) || !isStr(c.name) || (c.kind !== "income" && c.kind !== "expense")) fail("ক্যাটাগরির তথ্য অসম্পূর্ণ");
+    if (!isStr(c?.id) || !isStr(c.name) || (c.kind !== "income" && c.kind !== "expense")) fail(tr("ক্যাটাগরির তথ্য অসম্পূর্ণ"));
     else catIds.set(c.id, c.kind);
   }
-  unique("ওয়ালেট", L.wallets.map((w) => w?.id));
-  unique("ক্যাটাগরি", L.categories.map((c) => c?.id));
-  unique("লেনদেন", L.transactions.map((t) => t?.id));
+  unique(tr("ওয়ালেট"), L.wallets.map((w) => w?.id));
+  unique(tr("ক্যাটাগরি"), L.categories.map((c) => c?.id));
+  unique(tr("লেনদেন"), L.transactions.map((t) => t?.id));
 
   const txAmount = new Map<string, number>();
   for (const t of L.transactions) {
-    if (!isStr(t?.id) || typeof t.title !== "string") fail("লেনদেনের শিরোনাম নেই");
-    else if (!isInt(t.amount) || t.amount <= 0) fail(`লেনদেন "${t.title}": পরিমাণ সঠিক নয়`);
-    else if (!isValidDate(t.date)) fail(`লেনদেন "${t.title}": তারিখ সঠিক নয়`);
-    else if (!catIds.has(t.categoryId)) fail(`লেনদেন "${t.title}": ক্যাটাগরি পাওয়া যায়নি`);
-    else if (t.kind !== catIds.get(t.categoryId)) fail(`লেনদেন "${t.title}": ক্যাটাগরির ধরন মেলেনি`);
-    else if (t.dueDate && !isValidDate(t.dueDate)) fail(`লেনদেন "${t.title}": শেষ তারিখ সঠিক নয়`);
+    if (!isStr(t?.id) || typeof t.title !== "string") fail(tr("লেনদেনের শিরোনাম নেই"));
+    else if (!isInt(t.amount) || t.amount <= 0) fail(tr("লেনদেন \"{0}\": পরিমাণ সঠিক নয়", t.title));
+    else if (!isValidDate(t.date)) fail(tr("লেনদেন \"{0}\": তারিখ সঠিক নয়", t.title));
+    else if (!catIds.has(t.categoryId)) fail(tr("লেনদেন \"{0}\": ক্যাটাগরি পাওয়া যায়নি", t.title));
+    else if (t.kind !== catIds.get(t.categoryId)) fail(tr("লেনদেন \"{0}\": ক্যাটাগরির ধরন মেলেনি", t.title));
+    else if (t.dueDate && !isValidDate(t.dueDate)) fail(tr("লেনদেন \"{0}\": শেষ তারিখ সঠিক নয়", t.title));
     else txAmount.set(t.id, t.amount);
   }
   for (const p of L.payments) {
-    if (!isStr(p?.id) || !isInt(p.amount) || p.amount <= 0) fail("পরিশোধের পরিমাণ সঠিক নয়");
-    else if (!isValidDate(p.date)) fail("পরিশোধের তারিখ সঠিক নয়");
-    else if (!txAmount.has(p.txId)) fail("পরিশোধ এমন লেনদেনের সাথে যুক্ত যা নেই");
-    else if (!walletIds.has(p.walletId)) fail("পরিশোধ এমন ওয়ালেটের সাথে যুক্ত যা নেই");
+    if (!isStr(p?.id) || !isInt(p.amount) || p.amount <= 0) fail(tr("পরিশোধের পরিমাণ সঠিক নয়"));
+    else if (!isValidDate(p.date)) fail(tr("পরিশোধের তারিখ সঠিক নয়"));
+    else if (!txAmount.has(p.txId)) fail(tr("পরিশোধ এমন লেনদেনের সাথে যুক্ত যা নেই"));
+    else if (!walletIds.has(p.walletId)) fail(tr("পরিশোধ এমন ওয়ালেটের সাথে যুক্ত যা নেই"));
   }
   // NOTE: "paid > amount" is deliberately NOT an error. Two devices can each record the
   // last instalment and later be merged through a backup file; that is a real (if odd) state.
   // Rejecting it would make the ledger unloadable. `findOverpaid` reports it instead and
   // accounting clamps the displayed paid/remaining values.
   for (const t of L.transfers) {
-    if (!isStr(t?.id) || !isInt(t.amount) || t.amount <= 0 || !isValidDate(t.date)) fail("স্থানান্তরের তথ্য সঠিক নয়");
-    else if (!walletIds.has(t.fromWalletId) || !walletIds.has(t.toWalletId) || t.fromWalletId === t.toWalletId) fail("স্থানান্তরের ওয়ালেট সঠিক নয়");
+    if (!isStr(t?.id) || !isInt(t.amount) || t.amount <= 0 || !isValidDate(t.date)) fail(tr("স্থানান্তরের তথ্য সঠিক নয়"));
+    else if (!walletIds.has(t.fromWalletId) || !walletIds.has(t.toWalletId) || t.fromWalletId === t.toWalletId) fail(tr("স্থানান্তরের ওয়ালেট সঠিক নয়"));
   }
   for (const t of L.todos) {
-    if (!isStr(t?.id) || typeof t.title !== "string" || !catIds.has(t.categoryId)) fail("কেনার তালিকার তথ্য সঠিক নয়");
+    if (!isStr(t?.id) || typeof t.title !== "string" || !catIds.has(t.categoryId)) fail(tr("কেনার তালিকার তথ্য সঠিক নয়"));
   }
-  for (const b of L.budgets) if (!/^\d{4}-\d{2}$/.test(b?.monthKey ?? "") || !isInt(b.limit) || b.limit < 0) fail("বাজেটের তথ্য সঠিক নয়");
+  for (const b of L.budgets) if (!/^\d{4}-\d{2}$/.test(b?.monthKey ?? "") || !isInt(b.limit) || b.limit < 0) fail(tr("বাজেটের তথ্য সঠিক নয়"));
   for (const b of L.categoryBudgets) {
-    if (!/^\d{4}-\d{2}$/.test(b?.monthKey ?? "") || !isInt(b.limit) || b.limit < 0 || !catIds.has(b.categoryId)) fail("ক্যাটাগরি বাজেটের তথ্য সঠিক নয়");
+    if (!/^\d{4}-\d{2}$/.test(b?.monthKey ?? "") || !isInt(b.limit) || b.limit < 0 || !catIds.has(b.categoryId)) fail(tr("ক্যাটাগরি বাজেটের তথ্য সঠিক নয়"));
   }
   return errors;
 }
 
 export function parseBackup(text: string): { ledger?: Ledger; errors: string[] } {
-  if (text.length > 20_000_000) return { errors: ["ফাইল অতিরিক্ত বড়"] };
+  if (text.length > 20_000_000) return { errors: [tr("ফাইল অতিরিক্ত বড়")] };
   let json: unknown;
   try {
     json = JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch {
-    return { errors: ["এটি বৈধ JSON ফাইল নয়"] };
+    return { errors: [tr("এটি বৈধ JSON ফাইল নয়")] };
   }
   const b = json as Partial<BackupFile>;
-  if (!b || b.app !== "hishab") return { errors: ["এটি হিসাব অ্যাপের ব্যাকআপ ফাইল নয়"] };
-  if (b.schema !== 1) return { errors: ["ব্যাকআপের সংস্করণ সমর্থিত নয়"] };
+  if (!b || b.app !== "hishab") return { errors: [tr("এটি হিসাব অ্যাপের ব্যাকআপ ফাইল নয়")] };
+  if (b.schema !== 1) return { errors: [tr("ব্যাকআপের সংস্করণ সমর্থিত নয়")] };
   const errors = validateLedger(b.ledger);
   if (errors.length) return { errors };
   return { ledger: { ...(b.ledger as Ledger), schema: 1 }, errors: [] };

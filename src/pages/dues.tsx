@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/Common";
 import { Icon } from "@/components/Icon";
@@ -10,7 +11,8 @@ import { useApp } from "@/lib/store";
 type Tab = "payable" | "receivable" | "all";
 
 export default function DuesPage() {
-  const { derived, t } = useApp();
+  const app = useApp();
+  const { derived } = app;
   const [tab, setTab] = useState<Tab>("payable");
   const [settled, setSettled] = useState(false);
   const items = useMemo(() => dueItems(derived), [derived]);
@@ -30,18 +32,18 @@ export default function DuesPage() {
 
   return (
     <div>
-      <PageHeader scene="dues" title={t("বাকির খাতা", "Dues & Credit")} subtitle={t("দেনা, পাওনা ও আংশিক পরিশোধ এক জায়গায়", "Payables, receivables & instalments in one place")} />
+      <PageHeader scene="dues" title={tr("বাকির খাতা")} subtitle={tr("দেনা, পাওনা ও আংশিক পরিশোধ এক জায়গায়")} />
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-[18px] border border-line bg-rosesoft p-4">
-          <p className="text-[14px] text-muted">{t("আমি দেব", "I owe")}</p>
+        <div className="rounded-[14px] border border-line bg-rosesoft p-4">
+          <p className="text-[14px] text-muted">{tr("আমি দেব")}</p>
           <p className="num mt-1 text-[28px] font-bold leading-tight text-rose">{formatMoney(totals.payable)}</p>
-          <p className="text-[13px] text-muted">{t(`${formatNumber(totals.payableCount)}টি বাকি`, `${formatNumber(totals.payableCount)} payables`)}</p>
+          <p className="text-[13px] text-muted">{formatNumber(totals.payableCount)}{tr("টি বাকি")}</p>
         </div>
-        <div className="rounded-[18px] border border-line bg-primarysoft p-4">
-          <p className="text-[14px] text-muted">{t("আমি পাব", "Owed to me")}</p>
-          <p className="num mt-1 text-[28px] font-bold leading-tight text-primary">{formatMoney(totals.receivable)}</p>
-          <p className="text-[13px] text-muted">{t(`${formatNumber(totals.receivableCount)}টি পাওনা`, `${formatNumber(totals.receivableCount)} receivables`)}</p>
+        <div className="rounded-[14px] border border-line bg-leafsoft p-4">
+          <p className="text-[14px] text-muted">{tr("আমি পাব")}</p>
+          <p className="num mt-1 text-[28px] font-bold leading-tight text-leaf">{formatMoney(totals.receivable)}</p>
+          <p className="text-[13px] text-muted">{formatNumber(totals.receivableCount)}{tr("টি পাওনা")}</p>
         </div>
       </div>
 
@@ -49,9 +51,9 @@ export default function DuesPage() {
         <Segmented
           value={tab} onChange={setTab}
           options={[
-            { value: "payable", label: t("দেনা", "Payable"), badge: formatNumber(totals.payableCount) },
-            { value: "receivable", label: t("পাওনা", "Receivable"), badge: formatNumber(totals.receivableCount) },
-            { value: "all", label: t("সব", "All") },
+            { value: "payable", label: tr("দেনা"), badge: formatNumber(totals.payableCount) },
+            { value: "receivable", label: tr("পাওনা"), badge: formatNumber(totals.receivableCount) },
+            { value: "all", label: tr("সব") },
           ]}
         />
       </div>
@@ -59,17 +61,9 @@ export default function DuesPage() {
       <div className="mt-4 space-y-3">
         {list.length === 0 ? (
           <EmptyState
-            art="khata"
-            title={
-              settled
-                ? t("এখনো কোনো বাকি শোধ হয়নি", "No settled dues yet")
-                : tab === "receivable"
-                  ? t("কারো কাছে পাওনা নেই", "No receivables open")
-                  : tab === "payable"
-                    ? t("কোনো দেনা নেই — দারুণ!", "All clear — no payables!")
-                    : t("কোনো খোলা বাকি নেই", "No open dues")
-            }
-            body={settled ? undefined : t("দোকানে বাকিতে কিনলে বা কাউকে ধার দিলে নিচের ＋ চেপে নতুন বাকি লিখুন।", "Tap ＋ below to record shop credit or a personal loan.")}
+            icon={settled ? "check" : "receipt"}
+            title={settled ? tr("এখনো কোনো বাকি শোধ হয়নি") : tab === "receivable" ? tr("কারো কাছে পাওনা নেই") : tab === "payable" ? tr("কোনো দেনা নেই — দারুণ!") : tr("কোনো খোলা বাকি নেই")}
+            body={settled ? undefined : tr("দোকানে বাকিতে কিনলে বা কাউকে ধার দিলে নতুন বাকি যোগ করুন।")}
           />
         ) : (
           list.map((i) => <DueCard key={i.tx.id} item={i} />)
@@ -79,20 +73,15 @@ export default function DuesPage() {
       {settledCount > 0 && (
         <button type="button" onClick={() => setSettled((v) => !v)} className="mx-auto mt-5 flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold text-primary hover:bg-primarysoft">
           <Icon name={settled ? "chevron-left" : "check"} size={17} />
-          {settled ? t("খোলা বাকিতে ফিরুন", "Back to open dues") : t(`শোধ হওয়া ${formatNumber(settledCount)}টি দেখুন`, `Show ${formatNumber(settledCount)} settled`)}
+          {settled ? tr("খোলা বাকিতে ফিরুন") : tr("শোধ হওয়া {0}টি দেখুন", formatNumber(settledCount))}
         </button>
       )}
 
-      <div className="mt-6 flex gap-3 rounded-[16px] bg-goldsoft p-4 text-goldink">
+      <div className="mt-6 flex gap-3 rounded-[14px] bg-goldsoft p-4 text-goldink">
         <Icon name="calendar" className="mt-0.5 shrink-0" />
         <div>
-          <p className="text-[15.5px] font-bold">{t("তারিখ মনে রাখতে", "Calendar reminders")}</p>
-          <p className="text-[13.5px] leading-relaxed opacity-90">
-            {t(
-              "বাকির ইতিহাসে গিয়ে “ক্যালেন্ডারে রিমাইন্ডার যোগ করুন” চাপলে আপনার ফোনের ক্যালেন্ডারে এক দিন আগে থেকে জানানো হবে। শেষ তারিখ পেরোলে এখানে লাল চিহ্ন দেখাবে।",
-              "Open any due's History to export an .ics calendar reminder for your phone. Overdue items are highlighted here automatically.",
-            )}
-          </p>
+          <p className="text-[15.5px] font-bold">{tr("তারিখ মনে রাখতে")}</p>
+          <p className="text-[13.5px] leading-relaxed opacity-90">{tr("বাকির ইতিহাসে গিয়ে “ক্যালেন্ডারে রিমাইন্ডার যোগ করুন” চাপলে আপনার ফোনের ক্যালেন্ডারে এক দিন আগে থেকে জানানো হবে। শেষ তারিখ পেরোলে এখানে লাল চিহ্ন দেখাবে।")}</p>
         </div>
       </div>
     </div>
@@ -101,31 +90,30 @@ export default function DuesPage() {
 
 function DueCard({ item }: { item: DueItem }) {
   const app = useApp();
-  const { t } = app;
   const { tx, remaining, paid, direction } = item;
   const cat = app.derived.catById.get(tx.categoryId);
   const income = direction === "receivable";
   const pct = Math.round((paid * 100) / tx.amount);
   const due = tx.dueDate && remaining > 0 ? dueLabel(tx.dueDate) : null;
   return (
-    <article className={cx("glass-card rounded-[18px] border p-4 shadow-card", due?.overdue ? "border-rose/50" : "border-line")}>
+    <article className={cx("rounded-[16px] border bg-surface p-4 shadow-card", due?.overdue ? "border-rose/50" : "border-line")}>
       <div className="flex items-start gap-3.5">
         <CategoryBadge color={cat?.color ?? "#A83E3E"} icon={cat?.icon ?? "receipt"} />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[18px] font-bold leading-tight">{tx.party || tx.title}</h3>
           <p className="truncate text-[13.5px] text-muted">
-            {tx.party ? `${tx.title} · ` : ""}{t("মূল", "Total")} <span className="num">{formatMoney(tx.amount)}</span>
-            {paid > 0 && <> · {income ? t("প্রাপ্ত", "Received") : t("পরিশোধ", "Paid")} <span className="num">{formatMoney(paid)}</span></>}
+            {tx.party ? `${tx.title} · ` : ""}{tr("মূল")}{" "}<span className="num">{formatMoney(tx.amount)}</span>
+            {paid > 0 && <> · {income ? tr("প্রাপ্ত") : tr("পরিশোধ")} <span className="num">{formatMoney(paid)}</span></>}
           </p>
         </div>
         <div className="text-right">
-          <p className={cx("num text-[21px] font-bold leading-tight", remaining === 0 ? "text-muted" : income ? "text-primary" : "text-rose")}>{formatMoney(remaining)}</p>
-          <p className="text-[12.5px] text-muted">{remaining === 0 ? t("শোধ হয়েছে", "Settled") : income ? t("পাওনা আছে", "Receivable") : t("বাকি আছে", "Remaining")}</p>
+          <p className={cx("num text-[21px] font-bold leading-tight", remaining === 0 ? "text-muted" : income ? "text-leaf" : "text-rose")}>{formatMoney(remaining)}</p>
+          <p className="text-[12.5px] text-muted">{remaining === 0 ? tr("শোধ হয়েছে") : income ? tr("পাওনা আছে") : tr("বাকি আছে")}</p>
         </div>
       </div>
-      <div className="mt-3.5"><ProgressBar percent={pct} tone="primary" /></div>
+      <div className="mt-3.5"><ProgressBar percent={pct} tone={remaining === 0 ? "primary" : "primary"} /></div>
       <div className="mt-2 flex items-center justify-between text-[13px] text-muted">
-        <span>{pct === 0 ? t("এখনো শোধ হয়নি", "Not paid yet") : `${formatNumber(pct)}% ${income ? t("পাওয়া গেছে", "received") : t("পরিশোধিত", "paid")}`}</span>
+        <span>{pct === 0 ? tr("এখনো শোধ হয়নি") : `${formatNumber(pct)}% ${income ? tr("পাওয়া গেছে") : tr("পরিশোধিত")}`}</span>
         {due ? (
           <Pill tone={due.overdue ? "bad" : due.soon ? "warn" : "neutral"}><Icon name="calendar" size={13} /> {due.text}</Pill>
         ) : (
@@ -134,11 +122,11 @@ function DueCard({ item }: { item: DueItem }) {
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-line/70 pt-3">
         <button type="button" onClick={() => app.openSheet({ type: "history", txId: tx.id })} className="h-11 rounded-[14px] px-1 text-[15px] font-bold text-primary hover:underline">
-          {paid > 0 ? t("পরিশোধের ইতিহাস", "Payment history") : t("ইতিহাস", "History")}
+          {paid > 0 ? tr("পরিশোধের ইতিহাস") : tr("ইতিহাস")}
         </button>
         <div className="flex gap-2">
-          <Button size="sm" variant="ghost" icon="edit" aria-label={t("সম্পাদনা", "Edit")} onClick={() => app.openSheet({ type: "entry", txId: tx.id })} />
-          {remaining > 0 && <Button size="sm" onClick={() => app.openSheet({ type: "pay", txId: tx.id })}>{income ? t("টাকা পেলাম", "Mark received") : t("পরিশোধ করুন", "Pay now")}</Button>}
+          <Button size="sm" variant="ghost" icon="edit" aria-label={tr("সম্পাদনা")} onClick={() => app.openSheet({ type: "entry", txId: tx.id })} />
+          {remaining > 0 && <Button size="sm" onClick={() => app.openSheet({ type: "pay", txId: tx.id })}>{income ? tr("টাকা পেলাম") : tr("পরিশোধ করুন")}</Button>}
         </div>
       </div>
     </article>

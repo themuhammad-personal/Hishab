@@ -1,6 +1,6 @@
+import { tr } from "@/lib/i18n";
 import { formatCompact, formatMoney, formatNumber } from "@/lib/money";
-import { fromISO, todayISO, weekdayShort } from "@/lib/dates";
-import { getLang } from "@/lib/i18n";
+import { fromISO, todayISO, weekday } from "@/lib/dates";
 
 export interface Slice {
   label: string;
@@ -41,15 +41,14 @@ export function Donut({ slices, total, label }: { slices: Slice[]; total: number
 export function WeekBars({ data }: { data: { date: string; amount: number }[] }) {
   const max = Math.max(...data.map((d) => d.amount), 1);
   const today = todayISO();
-  const en = getLang() === "en";
   return (
-    <div className="flex h-44 items-end gap-2.5" role="img" aria-label={en ? "Last 7 days spending" : "শেষ ৭ দিনের খরচ"}>
+    <div className="flex h-44 items-end gap-2.5" role="img" aria-label={tr("শেষ ৭ দিনের খরচ")}>
       {data.map((d) => {
         const h = Math.max((d.amount / max) * 100, d.amount > 0 ? 6 : 2);
         const isToday = d.date === today;
         return (
           <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-            <span className="num text-[11px] font-semibold text-muted">{d.amount > 0 ? formatCompact(d.amount).replace("৳", "") : ""}</span>
+            <span className="num whitespace-nowrap text-[11px] font-semibold text-muted">{d.amount > 0 ? formatCompact(d.amount, true).replace("৳", "") : ""}</span>
             <div className="flex w-full flex-1 items-end">
               <div
                 className="anim-grow-y w-full rounded-t-[8px]"
@@ -57,9 +56,7 @@ export function WeekBars({ data }: { data: { date: string; amount: number }[] })
                 title={`${formatMoney(d.amount)}`}
               />
             </div>
-            <span className={`text-[12px] ${isToday ? "font-bold text-primary" : "text-muted"}`}>
-              {isToday ? (en ? "Today" : "আজ") : weekdayShort(fromISO(d.date).getDay())}
-            </span>
+            <span className={`text-[12px] ${isToday ? "font-bold text-primary" : "text-muted"}`}>{weekday(fromISO(d.date).getDay())}</span>
           </div>
         );
       })}

@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { isValidDate } from "./dates";
 import { uid } from "./defaults";
 import { suggestIcon } from "./iconmap";
@@ -18,7 +19,7 @@ const taka = poishaToDecimal;
 export function transactionsCsv(l: Ledger, d: Derived, monthKey?: string): string {
   const cats = new Map(l.categories.map((c) => [c.id, c.name]));
   const wallets = new Map(l.wallets.map((w) => [w.id, w.name]));
-  const header = ["তারিখ", "ধরন", "শিরোনাম", "ক্যাটাগরি", "মোট (৳)", "পরিশোধিত (৳)", "বাকি (৳)", "ওয়ালেট", "দোকান/ব্যক্তি", "নোট"];
+  const header = [tr("তারিখ"), tr("ধরন"), tr("শিরোনাম"), tr("ক্যাটাগরি"), tr("মোট (৳)"), tr("পরিশোধিত (৳)"), tr("বাকি (৳)"), tr("ওয়ালেট"), tr("দোকান/ব্যক্তি"), tr("নোট")];
   const rows = d.active
     .filter((t) => !monthKey || t.date.startsWith(monthKey))
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
@@ -27,7 +28,7 @@ export function transactionsCsv(l: Ledger, d: Derived, monthKey?: string): strin
       const walletId = t.walletId ?? lastPay?.walletId;
       return [
         t.date,
-        t.kind === "expense" ? "খরচ" : "আয়",
+        t.kind === "expense" ? tr("খরচ") : tr("আয়"),
         t.title,
         cats.get(t.categoryId) ?? "",
         taka(t.amount),
@@ -129,18 +130,18 @@ const unguard = (s: string) => (/^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s);
  * with the line numbers, so a half-imported ledger can never happen.
  */
 export function parseTransactionsCsv(text: string): { rows: CsvRow[]; errors: string[] } {
-  if (text.length > 20_000_000) return { rows: [], errors: ["ফাইল অতিরিক্ত বড়"] };
+  if (text.length > 20_000_000) return { rows: [], errors: [tr("ফাইল অতিরিক্ত বড়")] };
   const table = parseCsv(text);
-  if (table.length < 2) return { rows: [], errors: ["ফাইলে কোনো লেনদেনের সারি নেই"] };
+  if (table.length < 2) return { rows: [], errors: [tr("ফাইলে কোনো লেনদেনের সারি নেই")] };
   const head = table[0].map((h) => h.trim());
   const col = {} as Record<keyof CsvRow, number>;
   for (const k of Object.keys(HEADS) as (keyof CsvRow)[]) col[k] = head.findIndex((h) => HEADS[k].test(h));
   const missing = (["date", "kind", "amount"] as const).filter((k) => col[k] < 0);
-  if (missing.length) return { rows: [], errors: ["এটি হিসাব অ্যাপের লেনদেন CSV নয় (তারিখ, ধরন ও মোট কলাম দরকার)"] };
+  if (missing.length) return { rows: [], errors: [tr("এটি হিসাব অ্যাপের লেনদেন CSV নয় (তারিখ, ধরন ও মোট কলাম দরকার)")] };
 
   const rows: CsvRow[] = [];
   const errors: string[] = [];
-  const bad = (line: number, why: string) => { if (errors.length < 8) errors.push(`সারি ${line}: ${why}`); };
+  const bad = (line: number, why: string) => { if (errors.length < 8) errors.push(tr("সারি {0}: {1}", line, why)); };
   table.slice(1).forEach((r, i) => {
     const line = i + 2;
     const get = (k: keyof CsvRow) => (col[k] >= 0 ? unguard((r[col[k]] ?? "").trim()) : "");
@@ -150,10 +151,10 @@ export function parseTransactionsCsv(text: string): { rows: CsvRow[]; errors: st
     const amount = parseTaka(get("amount"));
     const paidText = get("paid");
     const paid = paidText ? parseTaka(paidText) : amount;
-    if (!isValidDate(date)) return bad(line, "তারিখ YYYY-MM-DD আকারে নেই");
-    if (!kind) return bad(line, "ধরন “খরচ” বা “আয়” হতে হবে");
-    if (!amount || amount <= 0) return bad(line, "মোট পরিমাণ সঠিক নয়");
-    if (paid == null || paid < 0 || paid > amount) return bad(line, "পরিশোধিত পরিমাণ সঠিক নয়");
+    if (!isValidDate(date)) return bad(line, tr("তারিখ YYYY-MM-DD আকারে নেই"));
+    if (!kind) return bad(line, tr("ধরন “খরচ” বা “আয়” হতে হবে"));
+    if (!amount || amount <= 0) return bad(line, tr("মোট পরিমাণ সঠিক নয়"));
+    if (paid == null || paid < 0 || paid > amount) return bad(line, tr("পরিশোধিত পরিমাণ সঠিক নয়"));
     rows.push({ date, kind, title: get("title").slice(0, 80), category: get("category").slice(0, 40), amount, paid,
       wallet: get("wallet").slice(0, 40), party: get("party").slice(0, 60), note: get("note").slice(0, 300) });
   });
@@ -179,10 +180,10 @@ export function mergeCsvRows(base: Ledger, rows: CsvRow[], now = Date.now()): Cs
     const ts = now + i;
     let cat = l.categories.find((c) => c.kind === r.kind && c.name === r.category) ?? null;
     if (!cat && !r.category) cat = l.categories.find((c) => c.kind === r.kind && !c.archived && /অন্যান্য/.test(c.name)) ?? l.categories.find((c) => c.kind === r.kind && !c.archived) ?? null;
-    const title = r.title || cat?.name || r.category || (r.kind === "expense" ? "খরচ" : "আয়");
+    const title = r.title || cat?.name || r.category || (r.kind === "expense" ? tr("খরচ") : tr("আয়"));
     if (seen.has(key({ ...r, title }))) { skipped++; return; }
     if (!cat) {
-      cat = { id: uid(), name: r.category || (r.kind === "expense" ? "অন্যান্য" : "অন্যান্য আয়"), kind: r.kind, color: "#5B6B3A", icon: suggestIcon(r.category) ?? "tag", sortOrder: l.categories.length, archived: false, createdAt: ts, updatedAt: ts };
+      cat = { id: uid(), name: r.category || (r.kind === "expense" ? tr("অন্যান্য") : tr("অন্যান্য আয়")), kind: r.kind, color: "#5B6B3A", icon: suggestIcon(r.category) ?? "tag", sortOrder: l.categories.length, archived: false, createdAt: ts, updatedAt: ts };
       l.categories.push(cat);
       newCategories++;
     }

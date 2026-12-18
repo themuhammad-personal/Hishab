@@ -5,6 +5,8 @@
  * a curated app/finance knowledge base via keyword retrieval, so the
  * assistant never invents facts. Fully on-device.
  */
+import { tr } from "./i18n";
+
 export interface KnowledgeEntry { keys: string[]; answer: string; suggest?: string[] }
 
 export const KNOWLEDGE: KnowledgeEntry[] = [
@@ -71,5 +73,5 @@ export const CHAT_REPLIES: Record<string, string[]> = {
 
 export function chatReply(intent: string, text: string): string {
   const arr = CHAT_REPLIES[intent];
-  return arr ? pick(arr, text) : CHAT_REPLIES.chat_smalltalk[0];
+  return tr(arr ? pick(arr, text) : CHAT_REPLIES.chat_smalltalk[0]);
 }
