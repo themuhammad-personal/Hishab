@@ -4,12 +4,8 @@
  * no ids to drift. A sentence missing here simply stays in Bangla (the tests fail on that).
  */
 export const EN: Record<string, string> = {
-  "মুনশির বড় মডেল এই ডিভাইসে নামানো আছে — কঠিন বাক্যে অফলাইনেও দ্বিতীয় মত দেয়": "Munshi's big model is downloaded on this device — it gives a second opinion on hard sentences, offline too",
-  "মুনশির বড় মডেল এখনো নামানো হয়নি — কঠিন বাক্য এলে একবার নামবে (প্রায় ১৯ MB), তারপর অফলাইনেও চলবে": "Munshi's big model is not downloaded yet — it will download once when a hard sentence arrives (about 19 MB), then work offline",
   "বড় মডেল নামছে… {0}% (একবারই, তারপর অফলাইনেও চলবে)": "Downloading the big model… {0}% (once only, then it works offline)",
   "বড় মডেল তৈরি হচ্ছে…": "Preparing the big model…",
-  "কঠিন বাক্যে বড় মডেলের মতামতও নিই — সেটা এই ফোনে নামানো আছে, অফলাইনেও চলে।": "For hard sentences I also ask the big model — it is downloaded on this phone and works offline.",
-  "কঠিন বাক্যে বড় মডেলের মতামত নিই; প্রথমবার সেটা একবার নামাতে হবে (প্রায় ১৯ MB), তারপর অফলাইনেও চলবে।": "For hard sentences I ask the big model; the first time it downloads once (about 19 MB), then it works offline.",
   "লেনদেন": "Transactions",
   "{0}টি এন্ট্রি": "{0} entries",
   "এ মাসের লেনদেন CSV ফাইলে নামান": "Save this month's entries as a CSV file",

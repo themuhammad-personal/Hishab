@@ -447,13 +447,16 @@ export function LiveSky() {
     let visible = true, alive = true, dirty = true;
     let view = { w: 600, h: 260, cssWidth: 600 };
     let moonKey = "", moonPicture: HTMLCanvasElement | null = null;
+    // a slow device gets a coarser sheet and fewer frames rather than a stuttering page
+    let quality = 1, cost = 0;
 
     const render = (ms: number) => {
       frame = 0;
       if (!alive || !visible || document.hidden) return;
       const motion = !(reduced?.matches ?? false);
       if (motion) frame = requestAnimationFrame(render);
-      if (!dirty && ms >= last && ms - last < 1000 / 32) return;
+      if (!dirty && ms >= last && ms - last < 1000 / (cost > 7 ? 16 : 32)) return;
+      const began = performance.now();
       const dt = last ? Math.max(0, Math.min(0.09, (ms - last) / 1000)) : 0;
       last = ms;
       if (motion) elapsed += dt;
@@ -542,6 +545,12 @@ export function LiveSky() {
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, w * 0.62, horizon);
       if (!el.classList.contains("painted")) el.classList.add("painted");
+      cost = cost * 0.8 + (performance.now() - began) * 0.2;
+      if (cost > 7 && quality > 0.5) {
+        quality = Math.max(0.5, quality - 0.17);
+        cost = 0;
+        resize();
+      }
     };
 
     const wake = () => {
@@ -552,7 +561,7 @@ export function LiveSky() {
     const resize = () => {
       const cw = el.clientWidth, ch = el.clientHeight;
       if (!cw || !ch) return;
-      const dpr = Math.min(Math.max(1.15, window.devicePixelRatio || 1), 2, Math.sqrt(1080000 / (cw * ch)));
+      const dpr = Math.min(Math.max(1.15, window.devicePixelRatio || 1), 2, Math.sqrt(1080000 / (cw * ch))) * quality;
       view = { w: Math.round(cw * dpr), h: Math.round(ch * dpr), cssWidth: cw };
       ripples.length = 0;
       wake();

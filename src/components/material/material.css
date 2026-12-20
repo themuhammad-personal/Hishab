@@ -1,0 +1,283 @@
+/* ====================================================================
+   Materials — notes, brass, leather, khero cloth, wood; and the scenes.
+   Everything is lit by four numbers the environment engine writes on
+   <html> (never per frame):
+     --daylight      1 by day → 0 at night (the theme's own light)
+     --lamp          how strongly lamps burn, 0–1
+     --light-x       where the light comes from, −1 (left) … 1 (right)
+     --light-warmth  0 cool noon … 1 lamp-warm; moonlight is a little warm
+   ==================================================================== */
+:root {
+  --daylight: 1; --lamp: 0; --light-x: -0.3; --light-warmth: 0.15;
+  --sky-top: #84c9ed; --sky-low: #fff3d0;
+  /* shadows fall away from the light and take its warmth; highlights take its colour */
+  --shadow-x: calc(var(--light-x) * -4px);
+  --hl: color-mix(in srgb, #ffcf8a calc(var(--light-warmth) * 100%), #ffffff);
+  --shade-c: color-mix(in srgb, #3a1d08 calc(var(--light-warmth) * 100%), #0c1a26);
+  --brass: #d8a93e;
+  --guilloche-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='16' fill='none' stroke='%2310382b' stroke-opacity='.26' stroke-width='.7'%3E%3Cpath d='M0.0 8.0L2.0 9.3L4.0 10.6L6.0 11.7L8.0 12.5L10.0 13.0L12.0 13.2L14.0 13.0L16.0 12.5L18.0 11.7L20.0 10.6L22.0 9.3L24.0 8.0L26.0 6.7L28.0 5.4L30.0 4.3L32.0 3.5L34.0 3.0L36.0 2.8L38.0 3.0L40.0 3.5L42.0 4.3L44.0 5.4L46.0 6.7L48.0 8.0M0.0 13.2L2.0 13.0L4.0 12.5L6.0 11.7L8.0 10.6L10.0 9.3L12.0 8.0L14.0 6.7L16.0 5.4L18.0 4.3L20.0 3.5L22.0 3.0L24.0 2.8L26.0 3.0L28.0 3.5L30.0 4.3L32.0 5.4L34.0 6.7L36.0 8.0L38.0 9.3L40.0 10.6L42.0 11.7L44.0 12.5L46.0 13.0L48.0 13.2M0.0 8.0L2.0 6.7L4.0 5.4L6.0 4.3L8.0 3.5L10.0 3.0L12.0 2.8L14.0 3.0L16.0 3.5L18.0 4.3L20.0 5.4L22.0 6.7L24.0 8.0L26.0 9.3L28.0 10.6L30.0 11.7L32.0 12.5L34.0 13.0L36.0 13.2L38.0 13.0L40.0 12.5L42.0 11.7L44.0 10.6L46.0 9.3L48.0 8.0M0.0 2.8L2.0 3.0L4.0 3.5L6.0 4.3L8.0 5.4L10.0 6.7L12.0 8.0L14.0 9.3L16.0 10.6L18.0 11.7L20.0 12.5L22.0 13.0L24.0 13.2L26.0 13.0L28.0 12.5L30.0 11.7L32.0 10.6L34.0 9.3L36.0 8.0L38.0 6.7L40.0 5.4L42.0 4.3L44.0 3.5L46.0 3.0L48.0 2.8'/%3E%3C/svg%3E");
+  --guilloche-rose: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' fill='none' stroke='%2310382b' stroke-opacity='.3' stroke-width='.7'%3E%3Cpath d='M83.0 44.0L81.9 45.6L78.7 46.9L74.3 47.8L69.8 48.4L66.2 48.7L64.4 49.2L64.7 50.3L66.9 52.0L70.3 54.4L73.9 57.3L76.7 60.3L77.9 62.7L77.1 64.1L74.5 64.2L70.5 63.3L66.2 61.6L62.4 59.9L59.8 58.8L58.7 59.1L59.2 60.9L60.7 64.2L62.5 68.3L63.9 72.6L64.3 76.0L63.5 77.8L61.6 77.6L58.8 75.5L55.8 72.2L53.1 68.5L51.0 65.6L49.7 64.3L48.9 65.1L48.5 67.8L48.1 72.0L47.4 76.6L46.3 80.5L44.8 82.7L43.2 82.7L41.7 80.5L40.6 76.6L39.9 72.0L39.5 67.8L39.1 65.1L38.3 64.3L37.0 65.6L34.9 68.5L32.2 72.2L29.2 75.5L26.4 77.6L24.5 77.8L23.7 76.0L24.1 72.6L25.5 68.3L27.3 64.2L28.8 60.9L29.3 59.1L28.2 58.8L25.6 59.9L21.8 61.6L17.5 63.3L13.5 64.2L10.9 64.1L10.1 62.7L11.3 60.3L14.1 57.3L17.7 54.4L21.1 52.0L23.3 50.3L23.6 49.2L21.8 48.7L18.2 48.4L13.7 47.8L9.3 46.9L6.1 45.6L5.0 44.0L6.1 42.4L9.3 41.1L13.7 40.2L18.2 39.6L21.8 39.3L23.6 38.8L23.3 37.7L21.1 36.0L17.7 33.6L14.1 30.7L11.3 27.7L10.1 25.3L10.9 23.9L13.5 23.8L17.5 24.7L21.8 26.4L25.6 28.1L28.2 29.2L29.3 28.9L28.8 27.1L27.3 23.8L25.5 19.7L24.1 15.4L23.7 12.0L24.5 10.2L26.4 10.4L29.2 12.5L32.2 15.8L34.9 19.5L37.0 22.4L38.3 23.7L39.1 22.9L39.5 20.2L39.9 16.0L40.6 11.4L41.7 7.5L43.2 5.3L44.8 5.3L46.3 7.5L47.4 11.4L48.1 16.0L48.5 20.2L48.9 22.9L49.7 23.7L51.0 22.4L53.1 19.5L55.8 15.8L58.8 12.5L61.6 10.4L63.5 10.2L64.3 12.0L63.9 15.4L62.5 19.7L60.7 23.8L59.2 27.1L58.7 28.9L59.8 29.2L62.4 28.1L66.2 26.4L70.5 24.7L74.5 23.8L77.1 23.9L77.9 25.3L76.7 27.7L73.9 30.7L70.3 33.6L66.9 36.0L64.7 37.7L64.4 38.8L66.2 39.3L69.8 39.6L74.3 40.2L78.7 41.1L81.9 42.4L83.0 44.0M65.0 44.0L66.1 44.9L69.1 46.1L73.2 47.7L77.4 49.6L80.5 51.8L81.7 53.7L80.7 55.1L77.7 55.8L73.5 55.7L68.9 55.1L65.0 54.4L62.7 54.3L62.2 55.0L63.5 57.0L66.0 60.0L68.8 63.7L71.1 67.4L72.0 70.3L71.2 71.8L68.9 71.7L65.6 70.1L61.8 67.4L58.4 64.7L55.8 62.7L54.5 62.2L54.2 63.6L54.7 66.8L55.4 71.1L55.8 75.7L55.5 79.5L54.5 81.5L52.8 81.4L50.7 79.1L48.6 75.3L46.8 71.1L45.5 67.4L44.4 65.3L43.6 65.3L42.5 67.4L41.2 71.1L39.4 75.3L37.3 79.1L35.2 81.4L33.5 81.5L32.5 79.5L32.2 75.7L32.6 71.1L33.3 66.8L33.8 63.6L33.5 62.2L32.2 62.7L29.6 64.7L26.2 67.4L22.4 70.1L19.1 71.7L16.8 71.8L16.0 70.3L16.9 67.4L19.2 63.7L22.0 60.0L24.5 57.0L25.8 55.0L25.3 54.3L23.0 54.4L19.1 55.1L14.5 55.7L10.3 55.8L7.3 55.1L6.3 53.7L7.5 51.8L10.6 49.6L14.8 47.7L18.9 46.1L21.9 44.9L23.0 44.0L21.9 43.1L18.9 41.9L14.8 40.3L10.6 38.4L7.5 36.2L6.3 34.3L7.3 32.9L10.3 32.2L14.5 32.3L19.1 32.9L23.0 33.6L25.3 33.7L25.8 33.0L24.5 31.0L22.0 28.0L19.2 24.3L16.9 20.6L16.0 17.7L16.8 16.2L19.1 16.3L22.4 17.9L26.2 20.6L29.6 23.3L32.2 25.3L33.5 25.8L33.8 24.4L33.3 21.2L32.6 16.9L32.2 12.3L32.5 8.5L33.5 6.5L35.2 6.6L37.3 8.9L39.4 12.7L41.2 16.9L42.5 20.6L43.6 22.7L44.4 22.7L45.5 20.6L46.8 16.9L48.6 12.7L50.7 8.9L52.8 6.6L54.5 6.5L55.5 8.5L55.8 12.3L55.4 16.9L54.7 21.2L54.2 24.4L54.5 25.8L55.8 25.3L58.4 23.3L61.8 20.6L65.6 17.9L68.9 16.3L71.2 16.2L72.0 17.7L71.1 20.6L68.8 24.3L66.0 28.0L63.5 31.0L62.2 33.0L62.7 33.7L65.0 33.6L68.9 32.9L73.5 32.3L77.7 32.2L80.7 32.9L81.7 34.3L80.5 36.2L77.4 38.4L73.2 40.3L69.1 41.9L66.1 43.1L65.0 44.0M67.0 44.0L66.7 45.0L65.8 45.8L64.5 46.6L62.9 47.2L61.1 47.6L59.4 47.9L57.9 48.2L56.8 48.4L56.1 48.8L56.0 49.3L56.3 50.1L57.0 51.1L57.9 52.4L58.9 53.9L59.8 55.5L60.5 57.1L60.8 58.5L60.7 59.6L60.1 60.4L59.1 60.8L57.8 60.7L56.3 60.2L54.7 59.4L53.1 58.4L51.8 57.4L50.6 56.6L49.7 56.1L49.0 56.0L48.6 56.4L48.3 57.3L48.1 58.6L47.8 60.2L47.4 62.0L46.9 63.7L46.2 65.2L45.4 66.3L44.5 66.9L43.5 66.9L42.6 66.3L41.8 65.2L41.1 63.7L40.6 62.0L40.2 60.2L39.9 58.6L39.7 57.3L39.4 56.4L39.0 56.0L38.3 56.1L37.4 56.6L36.2 57.4L34.9 58.4L33.3 59.4L31.7 60.2L30.2 60.7L28.9 60.8L27.9 60.4L27.3 59.6L27.2 58.5L27.5 57.1L28.2 55.5L29.1 53.9L30.1 52.4L31.0 51.1L31.7 50.1L32.0 49.3L31.9 48.8L31.2 48.4L30.1 48.2L28.6 47.9L26.9 47.6L25.1 47.2L23.5 46.6L22.2 45.8L21.3 45.0L21.0 44.0L21.3 43.0L22.2 42.2L23.5 41.4L25.1 40.8L26.9 40.4L28.6 40.1L30.1 39.8L31.2 39.6L31.9 39.2L32.0 38.7L31.7 37.9L31.0 36.9L30.1 35.6L29.1 34.1L28.2 32.5L27.5 30.9L27.2 29.5L27.3 28.4L27.9 27.6L28.9 27.2L30.2 27.3L31.7 27.8L33.3 28.6L34.9 29.6L36.3 30.6L37.4 31.4L38.3 31.9L39.0 32.0L39.4 31.6L39.7 30.7L39.9 29.4L40.2 27.8L40.6 26.0L41.1 24.3L41.8 22.8L42.6 21.7L43.5 21.1L44.5 21.1L45.4 21.7L46.2 22.8L46.9 24.3L47.4 26.0L47.8 27.8L48.1 29.4L48.3 30.7L48.6 31.6L49.0 32.0L49.7 31.9L50.6 31.4L51.7 30.6L53.1 29.6L54.7 28.6L56.3 27.8L57.8 27.3L59.1 27.2L60.1 27.6L60.7 28.4L60.8 29.5L60.5 30.9L59.8 32.5L58.9 34.1L57.9 35.6L57.0 36.9L56.3 37.9L56.0 38.7L56.1 39.2L56.8 39.6L57.9 39.8L59.4 40.1L61.1 40.4L62.9 40.8L64.5 41.4L65.8 42.2L66.7 43.0L67.0 44.0M57.0 44.0L57.3 44.6L58.0 45.2L59.2 45.9L60.6 46.8L62.1 47.9L63.5 49.0L64.6 50.2L65.2 51.4L65.3 52.5L64.9 53.3L64.0 53.9L62.6 54.2L60.9 54.2L59.1 54.0L57.3 53.7L55.7 53.3L54.5 53.0L53.6 53.0L53.1 53.3L53.0 54.0L53.2 55.1L53.5 56.5L53.9 58.2L54.1 60.0L54.2 61.8L54.1 63.3L53.6 64.5L52.9 65.2L51.9 65.4L50.8 65.0L49.6 64.1L48.4 62.8L47.3 61.4L46.3 59.9L45.5 58.6L44.9 57.6L44.3 57.1L43.7 57.1L43.1 57.6L42.5 58.6L41.7 59.9L40.7 61.4L39.6 62.8L38.4 64.1L37.2 65.0L36.1 65.4L35.1 65.2L34.4 64.5L33.9 63.3L33.8 61.8L33.9 60.0L34.1 58.2L34.5 56.5L34.8 55.1L35.0 54.0L34.9 53.3L34.4 53.0L33.5 53.0L32.3 53.3L30.7 53.7L28.9 54.0L27.1 54.2L25.4 54.2L24.0 53.9L23.1 53.3L22.7 52.5L22.8 51.4L23.4 50.2L24.5 49.0L25.9 47.9L27.4 46.8L28.8 45.9L30.0 45.2L30.7 44.6L31.0 44.0L30.7 43.4L30.0 42.8L28.8 42.1L27.4 41.2L25.9 40.1L24.5 39.0L23.4 37.8L22.8 36.6L22.7 35.5L23.1 34.7L24.0 34.1L25.4 33.8L27.1 33.8L28.9 34.0L30.7 34.3L32.3 34.7L33.5 35.0L34.4 35.0L34.9 34.7L35.0 34.0L34.8 32.9L34.5 31.5L34.1 29.8L33.9 28.0L33.7 26.2L33.9 24.7L34.4 23.5L35.1 22.8L36.1 22.6L37.2 23.0L38.4 23.9L39.6 25.2L40.7 26.6L41.7 28.1L42.5 29.4L43.1 30.4L43.7 30.9L44.3 30.9L44.9 30.4L45.5 29.4L46.3 28.1L47.3 26.6L48.4 25.2L49.6 23.9L50.8 23.0L51.9 22.6L52.9 22.8L53.6 23.5L54.1 24.7L54.2 26.2L54.1 28.0L53.9 29.8L53.5 31.5L53.2 32.9L53.0 34.0L53.1 34.7L53.6 35.0L54.5 35.0L55.7 34.7L57.3 34.3L59.1 34.0L60.9 33.8L62.6 33.8L64.0 34.1L64.9 34.7L65.3 35.5L65.2 36.6L64.6 37.8L63.5 39.0L62.1 40.1L60.6 41.2L59.2 42.1L58.0 42.8L57.3 43.4L57.0 44.0'/%3E%3Ccircle cx='44' cy='44' r='41.5' stroke-dasharray='1 2'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] { --daylight: 0; --lamp: 1; --sky-top: #0d2041; --sky-low: #7288b2; }
+
+/* ---------------- brass coin ---------------- */
+.coin {
+  --c: var(--brass);
+  --reed: repeating-conic-gradient(color-mix(in srgb, var(--rim, var(--c)) 52%, #000) 0 3.5deg, color-mix(in srgb, var(--rim, var(--c)) 86%, #fff) 3.5deg 7deg);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  /* the reeded edge is the coin's own border: the milling shows in it, the face is painted inside */
+  border: 2.5px solid transparent;
+  border-radius: 50%;
+  color: #4a3104;
+  background:
+    /* the glint: it sits toward the light and brightens with the lamps */
+    radial-gradient(circle at calc(50% + var(--light-x) * 22%) 22%, color-mix(in srgb, var(--hl) calc(50% + var(--lamp) * 30%), transparent) 0, transparent 44%) padding-box,
+    /* field · the groove of the bevel · the raised rim */
+    radial-gradient(circle, color-mix(in srgb, var(--c) 86%, #fff) 0 57%, color-mix(in srgb, var(--c) 62%, #000) 58% 63%, color-mix(in srgb, var(--c) 92%, #fff) 64%) padding-box,
+    var(--reed) border-box;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.6), inset 0 -2px 2px rgb(0 0 0 / 0.3), var(--shadow-x) 4px 7px -3px color-mix(in srgb, var(--shade-c) 62%, transparent);
+}
+/* a category token: the face enamelled in the category's colour inside a brass rim */
+.coin-token {
+  --rim: var(--brass);
+  color: #fff8e2;
+  background:
+    radial-gradient(circle at calc(50% + var(--light-x) * 22%) 20%, color-mix(in srgb, var(--hl) calc(34% + var(--lamp) * 22%), transparent) 0, transparent 42%) padding-box,
+    radial-gradient(circle, color-mix(in srgb, var(--c) 94%, #fff) 0 60%, color-mix(in srgb, var(--c) 58%, #000) 61% 66%, #e6bb55 67% 86%, #a9791b 87%) padding-box,
+    var(--reed) border-box;
+}
+/* the slot: whatever is set here is struck in relief */
+.coin-slot { position: relative; display: grid; place-items: center; font-family: var(--font-serif); font-weight: 600; line-height: 1; text-shadow: 0 1px 0 rgb(255 255 255 / 0.5); }
+.coin-slot > svg { grid-area: 1 / 1; }
+.coin-relief { color: rgb(255 255 255 / 0.55); transform: translate(0.6px, 0.9px); }
+.coin-token .coin-relief { color: rgb(0 0 0 / 0.4); }
+.coin-token .coin-slot { text-shadow: 0 1px 0 rgb(0 0 0 / 0.35); }
+
+/* turning over in 3D: two struck faces back to back */
+.coin-flip { display: inline-block; flex: none; perspective: 220px; }
+.coin-3d { position: relative; display: block; width: 100%; height: 100%; -webkit-transform-style: preserve-3d; transform-style: preserve-3d; animation: coin-spin 1.4s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+.coin-3d > .coin { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.coin-3d > .coin-back { transform: rotateY(180deg); }
+@keyframes coin-spin { to { transform: rotateY(360deg); } }
+/* the seal breathes: a ring that widens and fades (transform and opacity only) */
+.seal-idle::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--gold); opacity: 0; animation: seal-ring 3.6s ease-out infinite; }
+@keyframes seal-ring { 0%, 55% { opacity: 0; transform: scale(0.94); } 70% { opacity: 0.5; } 100% { opacity: 0; transform: scale(1.22); } }
+
+/* ---------------- the হিসাব note ---------------- */
+.note {
+  --c: #2f7d5b;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 10px;
+  color: #14261c;
+  background:
+    var(--guilloche-rose) right 10px center / 88px 88px no-repeat,
+    var(--guilloche-band) 0 7px / 48px 16px repeat-x,
+    var(--guilloche-band) 24px calc(100% - 7px) / 48px 16px repeat-x,
+    var(--grain),
+    linear-gradient(100deg, color-mix(in srgb, var(--c) 16%, #f8f1dc), color-mix(in srgb, var(--c) 34%, #f3e9cc));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent),
+    inset 0 0 0 5px color-mix(in srgb, var(--c) 10%, #f8f1dc),
+    inset 0 0 0 6px color-mix(in srgb, var(--c) 45%, transparent),
+    inset 0 0 18px rgb(120 86 30 / 0.22),
+    var(--shadow-x) 6px 12px -8px color-mix(in srgb, var(--shade-c) 70%, transparent);
+}
+.note-name { position: absolute; left: 13px; top: 9px; font: 400 12px/1 "FN Kothakoli", var(--font-display); letter-spacing: 0.06em; color: color-mix(in srgb, var(--c) 78%, #10261c); opacity: 0.85; }
+/* the medallion: the slot where a mark is printed */
+.note-slot { position: absolute; right: 32px; top: 50%; display: grid; width: 44px; height: 44px; place-items: center; margin-top: -22px; border-radius: 50%; color: color-mix(in srgb, var(--c) 80%, #10261c); background: rgb(255 252 240 / 0.6); }
+.note-sm { border-radius: 6px 6px 0 0; background: var(--guilloche-band) 0 4px / 48px 16px repeat-x, linear-gradient(180deg, color-mix(in srgb, var(--c) 42%, #f8f1dc), color-mix(in srgb, var(--c) 70%, #d9cba4)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4), inset 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent), 0 -1px 3px rgb(0 0 0 / 0.2); }
+.note-sm .note-slot { right: 14px; top: 4px; width: 18px; height: 18px; margin: 0; }
+
+/* ---------------- the leather wallet ---------------- */
+.purse-wrap { --c: #14564a; position: relative; }
+.purse-notes { position: relative; height: 34px; margin: 0 18px -16px; }
+.purse-notes > .note { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.purse-notes > .note:nth-child(1) { transform: rotate(-2.2deg) translateY(2px); }
+.purse-notes > .note:nth-child(2) { transform: rotate(1.6deg) translate(6px, 5px); }
+.purse-notes > .note:nth-child(3) { transform: translateY(9px); }
+.purse {
+  position: relative;
+  isolation: isolate;
+  z-index: 1;
+  border-radius: 20px 20px 26px 26px;
+  color: #f7edd6;
+  background:
+    radial-gradient(120% 80% at calc(50% + var(--light-x) * 40%) 0%, color-mix(in srgb, var(--hl) calc(14% + var(--lamp) * 10%), transparent), transparent 56%),
+    linear-gradient(165deg, color-mix(in srgb, var(--c) 86%, #fff) 0%, var(--c) 46%, color-mix(in srgb, var(--c) 72%, #000) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -14px 26px rgb(0 0 0 / 0.26), calc(var(--shadow-x) * 2) 22px 30px -22px color-mix(in srgb, var(--shade-c) 85%, transparent);
+}
+/* saddle stitching */
+.purse::before { content: ""; position: absolute; inset: 7px; z-index: -1; border: 1.5px dashed rgb(247 226 170 / 0.55); border-radius: 15px 15px 20px 20px; pointer-events: none; }
+/* the grain of the hide */
+.purse::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--grain); mix-blend-mode: overlay; pointer-events: none; }
+/* the flap folds over the mouth; its edge throws a thin shadow */
+.purse-flap { position: absolute; inset: 0 0 auto; z-index: -1; height: 30px; border-radius: 20px 20px 50% 50% / 20px 20px 14px 14px; background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0)); box-shadow: 0 2px 3px -1px rgb(0 0 0 / 0.4); pointer-events: none; }
+.purse-snap { position: absolute; right: -7px; top: 34px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at calc(50% + var(--light-x) * 20%) 28%, #fff0bd 0, #e0b24a 42%, #a27114 100%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.4), inset 0 0 0 3.5px rgb(126 84 8 / 0.4), var(--shadow-x) 4px 8px -4px rgb(40 24 2 / 0.7); }
+.purse-slot { background: rgb(0 0 0 / 0.2); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 0 rgb(255 255 255 / 0.1); }
+
+/* ---------------- wallet cards: leather for cash, a plain phone for mobile money, a passbook for the bank ---------------- */
+.wcard {
+  --c: #1f6b4f;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #fffaf0;
+  text-align: left;
+  border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--hl) 18%, transparent), transparent 46%), linear-gradient(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5)), var(--c);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), var(--shadow-x) 6px 10px -7px color-mix(in srgb, var(--shade-c) 80%, transparent);
+}
+.wcard-cash::before { content: ""; position: absolute; inset: 4px; border: 1.2px dashed rgb(247 226 170 / 0.6); border-radius: 10px; pointer-events: none; }
+.wcard-cash::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--grain); mix-blend-mode: overlay; pointer-events: none; }
+.wcard-snap { position: absolute; right: 7px; top: 50%; width: 11px; height: 11px; margin-top: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff0bd, #d2a23c 55%, #94650f); box-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.wcard-mobile { border: 3px solid #1b232c; border-radius: 15px; }
+.wcard-mobile::before { content: ""; position: absolute; left: 50%; top: 3px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: rgb(0 0 0 / 0.42); }
+.wcard-bank { border-left: 7px solid rgb(0 0 0 / 0.32); border-radius: 6px 12px 12px 6px; }
+.wcard-bank::before { content: ""; position: absolute; inset: 4px; border: 1px solid rgb(241 207 116 / 0.75); border-radius: 3px 8px 8px 3px; box-shadow: inset 0 0 0 2px transparent, inset 0 0 0 3px rgb(241 207 116 / 0.35); pointer-events: none; }
+.wcard-thumb { display: inline-grid; flex: none; place-items: center; width: 44px; height: 33px; border-radius: 9px; }
+.wcard-thumb.wcard-mobile { border-width: 2px; border-radius: 8px; }
+.wcard-thumb.wcard-bank { border-left-width: 4px; border-radius: 4px 8px 8px 4px; }
+.wcard-thumb.wcard-cash::before { inset: 2.5px; border-radius: 7px; border-width: 1px; }
+.wcard-thumb .wcard-snap { display: none; }
+.wcard-pick { min-width: 132px; min-height: 76px; padding: 10px 12px 9px; }
+.wcard-pick[aria-checked="true"] { outline: 2.5px solid var(--gold); outline-offset: 2px; }
+.wcard-check { position: absolute; right: 7px; top: 7px; }
+
+/* ---------------- the red khero ---------------- */
+.khero {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 3px 6px 6px 3px;
+  color: #f0d488;
+  background:
+    linear-gradient(225deg, #5d100c 0 12%, transparent 12.5%), linear-gradient(315deg, #5d100c 0 12%, transparent 12.5%),
+    linear-gradient(90deg, rgb(0 0 0 / 0.32) 0 9%, transparent 9.5%),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.09) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(0 0 0 / 0.13) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #c5382c, #8a1a15);
+  /* the page edges show past the cover; the shadow falls away from the light */
+  box-shadow: 2px 1px 0 #efe6cf, 3px 2px 0 #c9bd9c, 5px 3px 0 #efe6cf, calc(var(--shadow-x) * 1.5 + 5px) 9px 12px -6px color-mix(in srgb, var(--shade-c) 75%, transparent);
+}
+/* the slot: a mark tooled in gold */
+.khero-slot { display: grid; place-items: center; width: 44%; height: 46%; border: 1px solid rgb(240 212 136 / 0.55); border-radius: 2px; text-shadow: 0 1px 0 rgb(0 0 0 / 0.4); }
+.khero-slot > svg { filter: none; }
+.khero-thread { position: absolute; inset: 0; background: linear-gradient(#f6efd9, #f6efd9) 0 50% / 100% 1.5px no-repeat, linear-gradient(#f6efd9, #f6efd9) 58% 0 / 1.5px 100% no-repeat; pointer-events: none; }
+.khero-knot { position: absolute; left: 58%; top: 50%; width: 16px; height: 12px; margin: -4px 0 0 -8px; border: 1.5px solid #f6efd9; border-top: 0; border-radius: 0 0 50% 50%; pointer-events: none; }
+.khero-knot::before, .khero-knot::after { content: ""; position: absolute; top: -5px; width: 9px; height: 7px; border: 1.5px solid #f6efd9; border-radius: 50%; }
+.khero-knot::before { left: -4px; }
+.khero-knot::after { right: -4px; }
+
+/* ---------------- the rubber stamp on a voucher: uneven ink, a doubled rim ---------------- */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.16em 0.62em 0.08em;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  outline: 1px solid currentColor;
+  outline-offset: 1.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transform: rotate(-4deg);
+  opacity: 0.9;
+  text-shadow: 0.4px 0 0 currentColor;
+  /* the ink took unevenly where the rubber was dry */
+  -webkit-mask: var(--grain) 0 0 / 61px 61px, linear-gradient(#000, #000);
+  mask: var(--grain) 0 0 / 61px 61px, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+@keyframes stamp-down {
+  0% { transform: rotate(-14deg) scale(2.1); opacity: 0; }
+  60% { transform: rotate(-4deg) scale(0.94); opacity: 1; }
+  100% { transform: rotate(-4deg) scale(1); opacity: 0.9; }
+}
+.anim-stamp { animation: stamp-down 0.42s var(--ease) both; }
+
+/* ---------------- drawn objects outside scenes ---------------- */
+.still { display: block; flex: none; overflow: visible; filter: brightness(calc(0.62 + 0.38 * var(--daylight))) drop-shadow(var(--shadow-x) 5px 5px color-mix(in srgb, var(--shade-c) 30%, transparent)); }
+
+/* ---------------- scenes ---------------- */
+/* The box is laid out before anything is drawn (no layout shift): the full height of its
+   header, always 9:5, against the right edge. Nothing in it has an edge of its own — the
+   surfaces run out into the paper on every side, and the left gives way to the title. */
+.sc {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: -2;
+  height: 100%;
+  aspect-ratio: 9 / 5;
+  pointer-events: none;
+  contain: layout paint;
+  background: radial-gradient(52% 60% at 70% 54%, color-mix(in srgb, var(--tint, var(--primary)) 13%, transparent), transparent 74%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 24%, #000 58%);
+  mask-image: linear-gradient(90deg, transparent 24%, #000 58%);
+}
+.sc-l { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* table, window, shelves: washed out toward all four sides, like paint running into wet paper */
+.sc-bg { filter: brightness(calc(0.36 + 0.64 * var(--daylight))) saturate(calc(0.66 + 0.34 * var(--daylight))); }
+/* the things themselves: by day as painted; as daylight goes they sink into the dark, and their shadows lean away from the light */
+.sc-obj { filter: brightness(calc(0.48 + 0.52 * var(--daylight))) saturate(calc(0.62 + 0.38 * var(--daylight))) drop-shadow(calc(var(--shadow-x) * 1.4) 4px 3px color-mix(in srgb, var(--shade-c) 34%, transparent)); }
+/* …and the same things in lamplight, shown only near the flame (--at): full and warm beside it,
+   half as bright a hand's width away, gone at the far side of the table */
+.sc-lit { opacity: var(--lamp); filter: sepia(0.26) saturate(1.3) brightness(1.05); }
+/* the flame, its halo and its pool on the table: a small bright heart and a thin clear halo — never a fog; it wavers a little, as a wick does.
+   (No blend mode: a blended layer that animates cannot stay on the compositor.) */
+.sc-glow { opacity: var(--lamp); animation: sc-flame 3.7s ease-in-out infinite; will-change: opacity, transform; }
+.sc-glint { opacity: 0; transform-origin: 70% 50%; animation: sc-glint 4.6s ease-in-out 1.2s infinite; will-change: opacity, transform; }
+.sc-sway { opacity: calc(0.66 + 0.34 * var(--daylight)); animation: sc-sway 5.6s ease-in-out infinite alternate; will-change: transform; }
+.sc-steam { opacity: 0; animation: sc-steam 4.4s ease-out infinite; will-change: opacity, transform; }
+.sc-bead { opacity: calc(0.7 + 0.3 * var(--daylight)); animation: sc-bead 7s ease-in-out infinite; will-change: transform; }
+.sc-beam { opacity: calc(0.04 + 0.2 * var(--daylight)); animation: sc-beam 16s ease-in-out infinite alternate; will-change: transform; }
+.sc-rays { opacity: calc(0.5 * var(--daylight)); animation: sc-sun 11s ease-in-out infinite alternate; will-change: opacity; }
+.sc-sun { opacity: calc(0.42 * var(--daylight)); animation: sc-sun 9s ease-in-out infinite alternate; will-change: opacity; }
+@keyframes sc-flame {
+  0%, 100% { opacity: var(--lamp); transform: scale(1); }
+  18% { opacity: calc(var(--lamp) * 0.9); transform: scale(0.985); }
+  31% { opacity: calc(var(--lamp) * 0.97); transform: scale(1.012); }
+  57% { opacity: calc(var(--lamp) * 0.86); transform: scale(0.975); }
+  74% { opacity: calc(var(--lamp) * 0.95); transform: scale(1.006); }
+}
+@keyframes sc-glint { 0%, 62%, 100% { opacity: 0; transform: scale(0.96); } 74% { opacity: calc(0.45 + 0.5 * var(--lamp)); transform: scale(1); } }
+@keyframes sc-sway { from { transform: rotate(-2.4deg); } to { transform: rotate(2.4deg); } }
+@keyframes sc-steam { 0% { opacity: 0; transform: translateY(2%); } 30% { opacity: 0.55; } 100% { opacity: 0; transform: translateY(-7%); } }
+@keyframes sc-bead { 0%, 40%, 100% { transform: translateX(0); } 55%, 85% { transform: translateX(-5.6%); } }
+@keyframes sc-beam { from { transform: translateX(-8%); } to { transform: translateX(34%); } }
+@keyframes sc-sun { from { opacity: calc(0.16 * var(--daylight)); } to { opacity: calc(0.5 * var(--daylight)); } }
+/* মুনশি's desk and the sidebar's shelf are the same kind of scene, standing on their own; they too have no edge */
+.sc-desk { position: relative; z-index: 0; height: auto; -webkit-mask-image: none; mask-image: none; background: radial-gradient(56% 62% at 50% 60%, color-mix(in srgb, var(--tint) 11%, transparent), transparent 76%); }
+.sc-side { z-index: 0; height: min(100%, 170px); -webkit-mask-image: linear-gradient(90deg, transparent 14%, #000 54%); mask-image: linear-gradient(90deg, transparent 14%, #000 54%); }
+
+/* ---------------- flourishes: 450 ms, transform and opacity only ---------------- */
+.fl { position: fixed; left: 50%; bottom: calc(172px + var(--bottom)); z-index: 60; display: grid; justify-items: center; width: 96px; margin-left: -48px; pointer-events: none; animation: fl-out 0.45s linear both; }
+.fl-table { display: block; width: 56px; height: 3px; margin-top: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shade-c) 45%, transparent), transparent); }
+.fl-coin > .coin { animation: fl-drop 0.36s cubic-bezier(0.3, 0, 0.6, 1) both; }
+.fl-ribbon > .khero { animation: fl-pop 0.3s var(--ease) both; }
+.khero-tie .khero-thread { transform: scaleX(0); transform-origin: 0 50%; animation: fl-tie 0.26s var(--ease) 0.06s both; }
+.khero-tie .khero-knot { transform: scale(0); animation: fl-knot 0.16s var(--ease) 0.26s both; }
+@keyframes fl-out { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fl-drop { 0% { transform: translateY(-70px) rotateX(70deg); opacity: 0; } 55% { transform: translateY(0) rotateX(0); opacity: 1; } 72% { transform: translateY(-9px); } 100% { transform: translateY(0); } }
+@keyframes fl-pop { from { transform: scale(0.86); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fl-tie { to { transform: scaleX(1); } }
+@keyframes fl-knot { to { transform: scale(1); } }
+/* asked for less motion: the same acts, as a plain fade */
+@media (prefers-reduced-motion: reduce) {
+  .fl { animation: fl-fade 0.45s linear both !important; }
+  .fl *, .fl *::before, .fl *::after { animation: none !important; transform: none !important; }
+  .coin-3d, .sc-l { animation: none !important; }
+  .sc-glint, .sc-steam { opacity: 0 !important; }
+  .sc-glow { opacity: var(--lamp) !important; }
+}
+@keyframes fl-fade { 0% { opacity: 0; } 25%, 70% { opacity: 1; } 100% { opacity: 0; } }

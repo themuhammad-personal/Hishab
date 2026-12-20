@@ -9,6 +9,7 @@ import { tb, tn } from "@/lib/i18n";
 import { formatMoney, formatNumber, parseTaka, poishaToInput } from "@/lib/money";
 import type { Wallet } from "@/lib/types";
 import { Icon } from "./Icon";
+import { CashBox, ClayBank, Coin, JuteBasket, Scale, walletKind } from "./material";
 
 export function cx(...a: (string | false | null | undefined)[]) {
   return a.filter(Boolean).join(" ");
@@ -22,13 +23,12 @@ export function haptic(ms = 8) {
   try { navigator.vibrate?.(ms); } catch { /* not supported */ }
 }
 
-export type ArtName = "pouch" | "bag" | "scale" | "chest" | "desk";
-const ART_SIZE: Record<ArtName, [number, number]> = { pouch: [320, 289], bag: [320, 319], scale: [320, 265], chest: [320, 306], desk: [320, 213] };
+export type ArtName = "pouch" | "bag" | "scale" | "chest";
 
-/** One of the small watercolour still lifes. Decorative: hidden from assistive tech. */
+/** A small still life for an empty page, from the material library. Decorative: hidden from assistive tech. */
 export function Art({ name, width = 132, className }: { name: ArtName; width?: number; className?: string }) {
-  const [w, h] = ART_SIZE[name];
-  return <img src={asset(`art/${name}.webp`)} alt="" aria-hidden="true" width={width} height={Math.round((width * h) / w)} loading="lazy" decoding="async" draggable={false} className={cx("pointer-events-none select-none", className)} />;
+  const Thing = { pouch: ClayBank, bag: JuteBasket, scale: Scale, chest: CashBox }[name];
+  return <Thing width={width} className={className} />;
 }
 
 /* ---------------- buttons ---------------- */
@@ -100,7 +100,7 @@ export function Money({ value, className, sign, symbol }: { value: number; class
   return <span className={cx("num", className)}>{formatMoney(value, { sign, symbol })}</span>;
 }
 
-/** A category's mark: its icon on a dab of its own colour, edge dried darker like real paint. */
+/** A category's mark: its icon on an uneven, glassy dab of its own colour — edge dried darker, like real paint. */
 export function CategoryBadge({ color, icon, size = 48 }: { color: string; icon: string; size?: number }) {
   return (
     <span className="dab" style={{ width: size, height: size, ["--c" as string]: color }}>
@@ -265,14 +265,13 @@ export function WalletPicker({ label, wallets, balances, value, onChange, error,
           return (
             <button
               key={w.id} type="button" role="radio" aria-checked={on} onClick={() => { haptic(); onChange(w.id); }}
-              className={cx("press flex min-h-[56px] shrink-0 items-center gap-2.5 rounded-[16px] border py-1.5 pl-2 pr-3.5 text-left", on ? "border-primary bg-primarysoft shadow-[inset_0_0_0_1px_var(--primary)]" : "border-line bg-solid")}
+              className={cx("wcard wcard-pick press shrink-0", `wcard-${walletKind(w.type)}`)} style={{ ["--c" as string]: w.color }}
             >
-              <span className="dab h-10 w-10" style={{ ["--c" as string]: w.color }}><Icon name={type?.icon ?? "wallet"} size={18} /></span>
-              <span className="leading-tight">
-                <span className="block max-w-[8.5rem] truncate text-[14px] font-semibold">{tn(w.name)}</span>
-                <span className={cx("num block text-[12.5px]", bal < 0 ? "text-rose" : "text-muted")}>{formatMoney(bal)}</span>
-              </span>
-              {on && <Icon name="check" size={17} strokeWidth={2.6} className="text-primary" />}
+              {walletKind(w.type) === "cash" && <span className="wcard-snap" aria-hidden="true" />}
+              {on && <Coin size={18} className="wcard-check"><Icon name="check" size={11} strokeWidth={3} /></Coin>}
+              <span className="flex items-center gap-1.5 text-[11.5px] opacity-85"><Icon name={type?.icon ?? "wallet"} size={13} /> {tn(type?.label)}</span>
+              <span className="mt-0.5 block max-w-[9rem] truncate text-[14px] font-semibold leading-tight">{tn(w.name)}</span>
+              <span className={cx("num block text-[14.5px] font-semibold leading-tight", bal < 0 && "text-[#ffc2b5]")}>{formatMoney(bal)}</span>
             </button>
           );
         })}

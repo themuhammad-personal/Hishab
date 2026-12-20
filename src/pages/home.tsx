@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { budgetState, dailyExpenses, dueItems, monthSummary, openDueTotals, totalBalance } from "@/lib/accounting";
 import { backupAgeDays, backupDue } from "@/lib/backup";
-import { WALLET_TYPES } from "@/lib/defaults";
 import { addDays, daysBetween, fromISO, monthKeyOf, todayISO, weekday } from "@/lib/dates";
 import { tb, tn } from "@/lib/i18n";
 import { formatCompact, formatMoney, formatNumber } from "@/lib/money";
@@ -10,6 +9,7 @@ import { useApp } from "@/lib/store";
 import { Ring } from "@/components/Charts";
 import { MonthSwitcher } from "@/components/Common";
 import { Icon } from "@/components/Icon";
+import { LeatherWallet, WalletCard } from "@/components/material";
 import { Scene } from "@/components/Scene";
 import { TransactionRow } from "@/components/TransactionRow";
 import { Button, CategoryBadge, EmptyState, Money, SectionTitle, cx } from "@/components/ui";
@@ -70,9 +70,7 @@ export default function HomePage() {
 
       {/* the money in hand lives in a wallet: notes showing at its mouth, each pocket a place the money sits */}
       <div className="relative z-[1] -mt-10">
-        <div className="purse-notes" aria-hidden="true"><i /><i /><i /></div>
-        <section className="purse px-5 pb-4 pt-5" aria-label={tb(`হাতে আছে ${formatMoney(balance)}`, `In hand ${formatMoney(balance)}`)}>
-          <span className="purse-snap brass" aria-hidden="true" />
+        <LeatherWallet className="px-5 pb-4 pt-5" label={tb(`হাতে আছে ${formatMoney(balance)}`, `In hand ${formatMoney(balance)}`)}>
           <div className="flex items-center justify-between gap-3 pr-4">
             <p className="text-[13.5px] font-semibold opacity-90">{tb("হাতে আছে", "In hand")}</p>
             <span className="num rounded-full border border-white/25 px-2.5 py-0.5 text-[11.5px] opacity-85">{tb(`${formatNumber(wallets.length)}টি ওয়ালেট · বাকি ধরা নেই`, `${formatNumber(wallets.length)} wallets · dues not counted`)}</span>
@@ -80,11 +78,10 @@ export default function HomePage() {
           <p className={cx("num mt-0.5 text-[46px] font-semibold leading-[1.12] sm:text-[52px]", balance < 0 && "text-[#ffc2b5]")}>{formatMoney(balance)}</p>
           <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
             {wallets.map((w) => {
-              const t = WALLET_TYPES.find((x) => x.value === w.type);
               const bal = derived.balances.get(w.id) ?? 0;
               return (
                 <Link key={w.id} to="/wallets" aria-label={`${tn(w.name)}: ${formatMoney(bal)}`} className="purse-slot press flex shrink-0 items-center gap-2 rounded-[14px] py-2 pl-2 pr-3.5">
-                  <span className="grid h-8 w-8 place-items-center rounded-full ring-1 ring-inset ring-white/35" style={{ background: w.color }}><Icon name={t?.icon ?? "wallet"} size={16} /></span>
+                  <WalletCard type={w.type} color={w.color} size={38} />
                   <span className="leading-tight">
                     <span className="block max-w-[7.5rem] truncate text-[12px] opacity-85">{tn(w.name)}</span>
                     <span className={cx("num block text-[15px] font-semibold", bal < 0 && "text-[#ffc2b5]")}>{formatMoney(bal)}</span>
@@ -93,7 +90,7 @@ export default function HomePage() {
               );
             })}
           </div>
-        </section>
+        </LeatherWallet>
       </div>
 
       {/* quick actions: the things that are not the plain ＋ — each opens its own form, already set */}

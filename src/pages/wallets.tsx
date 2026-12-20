@@ -2,7 +2,8 @@ import { tn, tr } from "@/lib/i18n";
 import { useState } from "react";
 import { PageHeader } from "@/components/Common";
 import { Icon } from "@/components/Icon";
-import { Button, Card, CategoryBadge, EmptyState, IconButton, SectionTitle, cx } from "@/components/ui";
+import { LeatherWallet, WalletCard } from "@/components/material";
+import { Button, Card, EmptyState, IconButton, SectionTitle, cx } from "@/components/ui";
 import { totalBalance } from "@/lib/accounting";
 import { WALLET_TYPES } from "@/lib/defaults";
 import { formatDate } from "@/lib/dates";
@@ -24,16 +25,14 @@ export default function WalletsPage() {
       <PageHeader scene="wallets" title={tr("ওয়ালেট")} subtitle={tr("যেখানে আপনার টাকা আছে")} />
 
       <div className="mt-5">
-        <div className="purse-notes" aria-hidden="true"><i /><i /><i /></div>
-        <section className="purse px-5 pb-5 pt-5" aria-label={tr("মোট ব্যালেন্স")}>
-          <span className="purse-snap brass" aria-hidden="true" />
+        <LeatherWallet className="px-5 pb-5 pt-5" label={tr("মোট ব্যালেন্স")}>
           <p className="text-[14px] font-semibold opacity-90">{tr("হাতে আছে · সব ওয়ালেট মিলিয়ে")}</p>
           <p className={cx("num mt-0.5 text-[44px] font-semibold leading-[1.12]", total < 0 && "text-[#ffc2b5]")}>{formatMoney(total)}</p>
           <p className="mt-2 max-w-sm text-[13px] leading-relaxed opacity-80">{tr("শুধু প্রকৃত পরিশোধ ও স্থানান্তরে বদলায় — বাকি এতে ধরা হয় না।")}</p>
           <button type="button" onClick={() => app.openSheet({ type: "transfer" })} disabled={active.length < 2} className="purse-slot press mt-4 inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] font-semibold disabled:opacity-50">
             <Icon name="swap" size={18} />{" "}{tr("টাকা স্থানান্তর")}
           </button>
-        </section>
+        </LeatherWallet>
       </div>
 
       <div className="mt-4 space-y-3">
@@ -42,7 +41,7 @@ export default function WalletsPage() {
           const bal = derived.balances.get(w.id) ?? 0;
           return (
             <Card key={w.id} className="flex items-center gap-3.5 p-4">
-              <CategoryBadge color={w.color} icon={t?.icon ?? "wallet"} />
+              <WalletCard type={w.type} color={w.color} size={52} />
               <div className="min-w-0 flex-1">
                 <p className="serif line-clamp-2 break-words text-[16.5px] font-semibold leading-snug">{tn(w.name)}</p>
                 <p className="text-[13px] text-muted">{tn(t?.label)}{" "}{tr("· শুরুতে")}{" "}<span className="num">{formatMoney(w.openingPoisha)}</span></p>

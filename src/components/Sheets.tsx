@@ -11,6 +11,7 @@ import type { Kind, Priority, WalletType } from "@/lib/types";
 import { EntrySheet } from "./EntrySheet";
 import { ICON_GROUPS, suggestIcon } from "@/lib/iconmap";
 import { Icon } from "./Icon";
+import { NoteCard, flourish } from "./material";
 import { AmountField, Button, CategoryBadge, ChipRow, DateField, Field, MoneyInput, Money, Segmented, Select, Sheet, TextInput, WalletPicker, cx } from "./ui";
 
 /* ============ dispatcher ============ */
@@ -63,6 +64,8 @@ function PaySheet({ txId }: { txId: string }) {
     if (!r.ok) return setError(r.error);
     localStorage.setItem("hishab:last-wallet", walletId);
     app.toast(income ? tr("প্রাপ্তি যোগ হয়েছে") : tr("পরিশোধ যোগ হয়েছে"), { tone: "success" });
+    // settled in full: the khero's ribbon is tied
+    if (amount >= remaining) flourish("ribbon");
     closeSheet();
   };
 
@@ -253,6 +256,12 @@ function WalletSheet({ id }: { id?: string }) {
         </div>
       }
     >
+      {/* the wallet as it will look, on a note of its own colour — changes as you type */}
+      <NoteCard color={color} icon={WALLET_TYPES.find((x) => x.value === type)?.icon ?? "wallet"} className="mb-5 flex min-h-[108px] flex-col justify-end px-4 pb-3.5 pt-8">
+        <p className="max-w-[62%] truncate text-[13px] font-semibold opacity-80">{tn(WALLET_TYPES.find((x) => x.value === type)?.label)}</p>
+        <p className="max-w-[62%] truncate text-[17px] font-semibold leading-tight">{name.trim() || tr("নতুন ওয়ালেট")}</p>
+        <p className="num text-[22px] font-semibold leading-tight">{formatMoney((opening.trim() ? parseTaka(opening) : 0) ?? 0)}</p>
+      </NoteCard>
       <div className="space-y-5">
         {error && <p role="alert" className="rounded-[14px] bg-rosesoft px-4 py-3 text-[14px] font-medium text-rose">{error}</p>}
         <Field label={tr("ধরন")}>

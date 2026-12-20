@@ -55,16 +55,12 @@ export function charNgrams(text: string): string[] {
 export interface IntentGuess {
   intent: Intent;
   confidence: number;
+  probs?: number[];
+  smallConfidence?: number;
   /** Runner-up, for clarification prompts. */
   second: { intent: Intent; confidence: number };
-  /** Full probability vector aligned with INTENT_LABELS (for the hybrid ensemble). */
-  probs?: number[];
-  /** Hybrid only: the small model's own confidence, kept for the mutating-action
-   *  clarification bar so the ensemble cannot talk its way past it. */
-  smallConfidence?: number;
 }
 
-/** Label order shared by the small model and the big BanglaBERT model. */
 export const INTENT_LABELS = model.labels as Intent[];
 
 export function classifyIntent(text: string): IntentGuess {
@@ -97,9 +93,9 @@ export function classifyIntent(text: string): IntentGuess {
   const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
   return {
     intent: model.labels[order[0]] as Intent,
+    probs: exps.map((e) => e / sum),
     confidence: exps[order[0]] / sum,
     second: { intent: model.labels[order[1]] as Intent, confidence: exps[order[1]] / sum },
-    probs: exps.map((e) => e / sum),
   };
 }
 

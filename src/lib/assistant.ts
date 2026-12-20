@@ -506,7 +506,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
   // Honest about a small model: when it is not sure what was said, it says so instead of
   // answering with a confident-sounding line. Curated knowledge still answers if it matches.
   const CHATTY = /^(chat_|finance_|app_chat|help_other)/;
-  if (guess.confidence < 0.32 && CHATTY.test(intent) && !learned) {
+  if ((guess.smallConfidence ?? guess.confidence) < 0.32 && CHATTY.test(intent) && !learned) {
     const k = knowledgeAnswer(text);
     if (k) return { ...base, text: tr(k.answer), suggest: k.suggest };
     return {

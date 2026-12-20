@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { tb } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
-import { Icon } from "./Icon";
+import { Coin } from "./material";
 import type { Msg } from "./MunshiPanel";
-import { cx, haptic } from "./ui";
+import { haptic } from "./ui";
 
 /** The panel carries the on-device language model (~850 KB), so it loads on first use; the offline worker already holds it. */
 const MunshiPanel = lazy(() => import("./MunshiPanel"));
@@ -15,13 +15,7 @@ const KEY = "hishab:assistant:v3";
  * struck on a brass seal.
  */
 export function MunshiFace({ size = 44, className }: { size?: number; className?: string }) {
-  return (
-    <span className={cx("coin relative inline-grid shrink-0 place-items-center rounded-full", className)} style={{ width: size, height: size }} aria-hidden="true">
-      <span className="absolute inset-[3px] grid place-items-center rounded-full bg-[#0c3f4c] text-[#f6dc8b] shadow-[inset_0_2px_5px_rgba(0,0,0,.5)]">
-        <Icon name="glasses" size={Math.round(size * 0.52)} strokeWidth={2} />
-      </span>
-    </span>
-  );
+  return <Coin tone="#0c3f4c" icon="glasses" size={size} className={className} />;
 }
 
 /**

@@ -18,13 +18,7 @@ export default defineConfig(async () => {
 
   return {
     base: './',
-    resolve: {
-      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-      // onnxruntime-web with an external .wasm: the runtime JS is a lazy chunk,
-      // the 12 MB wasm itself is self-hosted under public/model/ort/ and
-      // downloaded only on first second-opinion use (never precached).
-      conditions: ['onnxruntime-web-use-extern-wasm'],
-    },
+    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     build: {
       // The on-device intent model is one large JSON chunk; it is lazy-loaded with the assistant.
       chunkSizeWarningLimit: 1200,
@@ -41,10 +35,6 @@ export default defineConfig(async () => {
       closeBundle() {
         const files = readdirSync('dist', { recursive: true, withFileTypes: true })
           .filter((f) => f.isFile() && !f.name.startsWith('.') && f.name !== 'sw.js' && f.name !== 'files.json')
-          // The big BanglaBERT model (~28 MB with its runtime) is NOT precached:
-          // it downloads lazily on first second-opinion use and is runtime-cached
-          // by the worker, so installs/updates stay light for everyone else.
-          .filter((f) => !relative('dist', join(f.parentPath, f.name)).replaceAll('\\', '/').startsWith('model/'))
           .map((f) => relative('dist', join(f.parentPath, f.name)).replaceAll('\\', '/'))
           .sort()
         const worker = readFileSync('src/offline-worker.js', 'utf8')

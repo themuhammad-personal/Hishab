@@ -10,9 +10,10 @@ import { useOffline } from "@/lib/offline";
 import { useApp } from "@/lib/store";
 import { Backdrop, type BackdropScene } from "./Backdrop";
 import { Icon, Logo, Wordmark } from "./Icon";
+import { FlourishHost, MaterialSprite, SideStill } from "./material";
 import { MunshiHost, MunshiSeal } from "./Munshi";
 import { Sheets, ConfirmDialog, Toasts } from "./Sheets";
-import { Skeleton, asset, cx, haptic } from "./ui";
+import { Skeleton, cx, haptic } from "./ui";
 
 type NavItem = { href: string; label: string; icon: string; color: string };
 
@@ -112,10 +113,8 @@ function SideContent({ onClose, drawer }: { onClose?: () => void; drawer?: boole
         })}
       </nav>
 
-      {/* the ghat again, small: the drawer is part of the same painting */}
-      <div className="relative mt-auto min-h-0 flex-1 overflow-hidden" aria-hidden="true">
-        <img src={asset(`scene/home-${app.dark ? "night" : "day"}-sm.avif`)} alt="" loading="lazy" decoding="async" className="side-paint absolute inset-x-0 bottom-0 h-[min(100%,200px)] w-full object-cover object-[82%_60%]" />
-      </div>
+      {/* the lamp, the khero and a little money on a shelf: the same things the pages are made of */}
+      <div className="relative mt-auto min-h-[96px] flex-1 overflow-hidden"><SideStill /></div>
 
       <div className="border-t border-line px-3 pt-2">
         <Link
@@ -261,6 +260,12 @@ function Masthead() {
 /* places and the page's own "add" coin; beside it, at the thumb,      */
 /* মুনশি's seal. It floats — the page runs on underneath.              */
 /* ------------------------------------------------------------------ */
+/** The gold ＋ turns once on its edge when tapped (420 ms, transform only; not at all if less motion is asked for). */
+function spinCoin(el: HTMLElement) {
+  if (typeof el.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  el.animate([{ transform: "perspective(260px) rotateY(0)" }, { transform: "perspective(260px) rotateY(360deg)" }], { duration: 420, easing: "cubic-bezier(0.3, 0, 0.3, 1)" });
+}
+
 function Dock() {
   const { pathname } = useLocation();
   const dueCount = useDueCount();
@@ -290,7 +295,7 @@ function Dock() {
             {tab("/transactions", tb("লেনদেন", "Entries"), "list")}
             {tab("/dues", tb("বাকি", "Dues"), "dues", dueCount)}
             <span className="flex-1" />
-            <button type="button" onClick={() => { haptic(); add.run(); }} aria-label={add.label} className="coin coin-milled isolate grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full transition-transform duration-200 active:scale-90 mr-0.5">
+            <button type="button" onClick={(e) => { haptic(); spinCoin(e.currentTarget); add.run(); }} aria-label={add.label} className="coin mr-1 h-[44px] w-[44px] shrink-0">
               <Icon name="plus" size={25} strokeWidth={2.6} />
             </button>
           </div>
@@ -347,6 +352,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
+      <MaterialSprite />
       <Backdrop scene={sceneOf(pathname)} />
       <div className="relative z-[1] mx-auto flex min-h-dvh w-full lg:max-w-[1120px]">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-onprimary">
@@ -379,6 +385,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {ready && <Drawer />}
       {ready && <Sheets />}
       {ready && <MunshiHost />}
+      <FlourishHost />
       <ConfirmDialog />
       <Toasts />
     </>

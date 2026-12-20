@@ -1,7 +1,7 @@
 {
   "name": "hishab",
   "private": true,
-  "version": "3.2.0",
+  "version": "3.3.1",
   "type": "module",
   "description": "হিসাব — বাংলা-প্রথম, সম্পূর্ণ অফলাইন ব্যক্তিগত হিসাবের খাতা (static PWA)",
   "scripts": {
@@ -14,7 +14,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "onnxruntime-web": "^1.23.2",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.13.1",

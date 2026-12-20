@@ -3,20 +3,16 @@ import { currentMonthKey, monthLabel, shiftMonth } from "@/lib/dates";
 import { tb } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import { Icon } from "./Icon";
-import { asset, cx } from "./ui";
+import { PageScene, type SceneName } from "./material/scenes";
+import { cx } from "./ui";
 
-export type SceneName = "transactions" | "dues" | "wallets" | "shopping" | "budget" | "reports" | "categories" | "settings";
-
-/** The pigment each page is keyed to: its title, the stroke under it and the glow behind its painting. */
-const TINT: Record<SceneName, string> = {
-  transactions: "#0f5a6b", dues: "#b53b2c", wallets: "#8a4f24", shopping: "#3d7a34",
-  budget: "#b3780f", reports: "#2c5f94", categories: "#0d6c70", settings: "#44586a",
-};
+export type { SceneName };
 
 /**
- * Every page opens on its own watercolour — the cash box for লেনদেন, the level scale for বাকি, the
- * wallet for ওয়ালেট — painted straight onto the page so the paper shows through it. The title is
- * brush-lettered on the quiet left side, over one dry stroke of the page's own pigment.
+ * Every page opens on its own scene — the cash box for লেনদেন, the scale and the khero for বাকি,
+ * the leather wallet for ওয়ালেট — a layered still life drawn in code (material/scenes.tsx) that
+ * turns from day to night with the app. The scene keeps to the right; the left two thirds stay
+ * clear for the title, which takes the page's own pigment at 4.5:1 or better.
  */
 export function PageHeader({ title, subtitle, actions, scene }: { title: string; subtitle?: string; actions?: ReactNode; scene?: SceneName }) {
   if (!scene) {
@@ -31,13 +27,16 @@ export function PageHeader({ title, subtitle, actions, scene }: { title: string;
     );
   }
   return (
-    <header style={{ ["--tint" as string]: TINT[scene] }} className="scene scene-page -mx-4 -mt-4 mb-3 flex h-[176px] items-end justify-between gap-3 px-4 pb-4 sm:-mx-6 sm:h-[196px] sm:px-6 lg:-mx-9 lg:-mt-9 lg:h-[220px] lg:px-9">
-      <img src={asset(`scene/${scene}.avif`)} alt="" width={900} height={576} decoding="async" fetchPriority="high" draggable={false} />
-      <div className="min-w-0 max-w-[70%]">
-        <h1 className="brush tinted text-[34px] leading-[1.2] sm:text-[40px]">{title}</h1>
-        {subtitle && <p className="num mt-1.5 text-[14px] leading-snug text-ink/80">{subtitle}</p>}
+    <header style={{ ["--tint" as string]: `var(--t-${scene})` }} className="scene scene-page -mx-4 -mt-4 mb-3 flex h-[172px] items-end px-4 pb-4 sm:-mx-6 sm:h-[192px] sm:px-6 lg:-mx-9 lg:-mt-9 lg:h-[206px] lg:px-9">
+      <PageScene name={scene} />
+      {/* title, subtitle and actions share the clear left two thirds; the scene's main object keeps the right */}
+      <div className="flex min-w-0 max-w-[68%] items-end gap-2.5">
+        <div className="scene-words min-w-0">
+          <h1 className="brush tinted text-[34px] leading-[1.2] sm:text-[40px]">{title}</h1>
+          {subtitle && <p className="num mt-1.5 text-[14px] leading-snug text-ink">{subtitle}</p>}
+        </div>
+        {actions && <div className="mb-0.5 flex shrink-0 items-center gap-1 rounded-full border border-line bg-solid/90 shadow-card">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-solid/90 shadow-card">{actions}</div>}
     </header>
   );
 }

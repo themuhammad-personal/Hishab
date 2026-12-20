@@ -220,7 +220,21 @@ export function paletteFor(light: Light, mode: ThemeMode, systemDark: boolean): 
   // the two wet washes behind every page take the colour of the sky of the hour
   const washTop = timed ? pigment("2e4a7d", "7b5c8d", "8fb9c6", "1b7184", "d9962e") : parse(manualDark ? "3b93a5" : "1b7184");
   const washLow = timed ? pigment("1b7184", "c26a4f", "e7b98c", "d19a2e", "cf6a37") : parse(manualDark ? "d5a443" : "d19a2e");
+  // what the materials and the page scenes are lit by — the theme's own light, so a scene always
+  // belongs to the page it sits on: the real hour in `time`, fixed day or night otherwise
+  const real = sceneColors(light);
+  const sky = timed ? real : manualDark ? { top: "#0d2041", low: "#7288b2" } : { top: "#84c9ed", low: "#fff3d0" };
+  const lamp = timed ? real.lamps : Number(manualDark);
+  // the light crosses from one side to the other with the sun, and with the moon by night
+  const lightX = timed ? clamp((light.altitude < 0 ? Math.max(light.moon, 0) : light.sun) * 2 - 1, -1, 1) * 0.9 : manualDark ? 0.3 : -0.35;
+  const lightWarmth = timed ? clamp(light.gold * 0.9 + light.dusk * 0.75 + light.dawn * 0.45 + light.night * 0.34 + lamp * 0.2) : manualDark ? 0.42 : 0.14;
+  const tint = (day: string, night: string) => ink(day, night, 5.2);
   const vars: Record<string, string> = {
+    daylight: (1 - shade).toFixed(3), lamp: lamp.toFixed(3), "light-x": lightX.toFixed(3), "light-warmth": lightWarmth.toFixed(3),
+    "sky-top": sky.top, "sky-low": sky.low,
+    // each page's own pigment, held to 4.5:1 against the paper of the hour
+    "t-transactions": tint("0f5a6b", "8fd0dc"), "t-dues": tint("b53b2c", "f3a091"), "t-wallets": tint("8a4f24", "e0b48a"), "t-shopping": tint("3d7a34", "a5d79b"),
+    "t-budget": tint("96640b", "ecc878"), "t-reports": tint("2c5f94", "a3c6ea"), "t-categories": tint("0d6c70", "8fd4d2"), "t-settings": tint("44586a", "b7c7d6"),
     paper: color(paper), solid: color(card), surface: `rgb(${card.map((n) => Math.round(n)).join(" ")} / 0.9)`,
     surface2: color(ground("cfc4a8", "7c98a8", dark ? 0.2 : 0.42)), line: color(ground("8a7b5e", "9fb6c2", dark ? 0.2 : 0.3)),
     ink: ink("1b2a33", "ebe6d9", 10), muted: ink("58666c", "9aa8ac", 4.6),

@@ -8,15 +8,15 @@ import { formatDate, greeting } from "@/lib/dates";
 import { startersFor, yesNo, type DialogueState } from "@/lib/dialogue";
 import { converseHybrid } from "@/lib/hybrid";
 import type { BigModelStatus } from "@/lib/big-model";
-import { bigModelDownloaded } from "@/lib/big-model-status";
 import { learnExample, type Intent } from "@/lib/intent-model";
 import { promptInstall } from "@/lib/install";
 import { formatMoney, formatNumber, lineTotal } from "@/lib/money";
 import type { Draft } from "@/lib/assistant";
 import { useApp, type Result } from "@/lib/store";
 import { Icon } from "./Icon";
+import { Coin, MunshiDesk } from "./material";
 import { MunshiFace } from "./Munshi";
-import { Art, Button, cx } from "./ui";
+import { Button, cx } from "./ui";
 
 interface DraftState {
   draft: Draft;
@@ -336,8 +336,6 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
     const botId = nextId();
     setMsgs((m) => [...m, { id: userId, from: "user", text: t }]);
     setThinking(true);
-    // Hybrid: small model first; the big model is asked only when unsure, and
-    // its first download reports progress here instead of blocking silently.
     const onBigStatus = (st: BigModelStatus) => {
       if (st.phase === "downloading") setBigStatus(tr("বড় মডেল নামছে… {0}% (একবারই, তারপর অফলাইনেও চলবে)", st.pct));
       else if (st.phase === "preparing") setBigStatus(tr("বড় মডেল তৈরি হচ্ছে…"));
@@ -360,7 +358,6 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
           setMsgs((m) => [...m, bot]);
           setThinking(false);
           setBigStatus(null);
-          // harmless, reversible commands just happen — no extra tap
           for (const ds of bot.drafts ?? []) if (ds.draft.auto) runRef.current(bot, ds);
         }, wait));
       });
@@ -403,13 +400,10 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5" aria-live="polite">
           {empty && (
             <div className="anim-rise">
-              <Art name="desk" width={132} className="-ml-1 mb-3 drop-shadow-[0_8px_8px_rgba(12,44,32,.2)]" />
+              <MunshiDesk width={236} />
               <p className="serif text-[21px] font-semibold leading-snug">{greeting()}{tr("! আমি মুনশি।")}</p>
               <p className="mt-1 text-[15.5px] leading-relaxed">{tr("আপনার টাকা-পয়সার হিসাব আমিই টুকে রাখি। যা করার, সহজ বাংলায় বলুন — খাতায় তোলার আগে খসড়াটা আপনাকে দেখিয়ে নেব।")}</p>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">{tr("আমি ছোট একটা অফলাইন মডেল: হিসাবের কথা ভালো বুঝি; খবর, বাজারদর বা সাধারণ জ্ঞান জানি না। মুখে বলতে চাইলে কিবোর্ডের মাইক ব্যবহার করুন।")}{" "}
-              {bigModelDownloaded()
-                ? tr("কঠিন বাক্যে বড় মডেলের মতামতও নিই — সেটা এই ফোনে নামানো আছে, অফলাইনেও চলে।")
-                : tr("কঠিন বাক্যে বড় মডেলের মতামত নিই; প্রথমবার সেটা একবার নামাতে হবে (প্রায় ১৯ MB), তারপর অফলাইনেও চলবে।")}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">{tr("আমি ছোট একটা অফলাইন মডেল: হিসাবের কথা ভালো বুঝি; খবর, বাজারদর বা সাধারণ জ্ঞান জানি না। মুখে বলতে চাইলে কিবোর্ডের মাইক ব্যবহার করুন।")}</p>
               <button type="button" onClick={() => setShowSkills((v) => !v)} aria-expanded={showSkills} className="press mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-[14px] text-[14.5px] font-semibold text-primary">
                 <Icon name={showSkills ? "chevron-down" : "chevron-right"} size={17} />{" "}{tr("কী কী বলা যায়")}
               </button>
@@ -455,7 +449,7 @@ export default function MunshiPanel({ msgs, setMsgs, onClose }: {
           {thinking && (
             <div className="relative flex h-8 items-center gap-2 pl-10 text-[13.5px] text-muted" role="status" aria-label={tr("মুনশি লিখছেন")}>
               <MunshiFace size={30} className="absolute left-0 top-0" />
-              <span className="coin nib grid h-5 w-5 place-items-center rounded-full"><Icon name="coins" size={11} strokeWidth={2.4} /></span>
+              <Coin size={20} spin />
               {bigStatus ? <span>{bigStatus}</span> : <span className="ink-line h-px w-16 bg-primary/70" />}
             </div>
           )}

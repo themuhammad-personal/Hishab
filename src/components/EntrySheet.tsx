@@ -7,6 +7,7 @@ import { formatMoney, formatNumber, lineTotal, milliToInput, parseQuantity, pars
 import { useApp, type Sheet as SheetState } from "@/lib/store";
 import type { Kind } from "@/lib/types";
 import { Icon } from "./Icon";
+import { flourish } from "./material";
 import { AmountField, Button, CategoryBadge, DateField, Field, MoneyInput, Segmented, Select, Sheet, TextArea, TextInput, WalletPicker, cx, haptic } from "./ui";
 
 type Entry = Extract<SheetState, { type: "entry" }>;
@@ -130,6 +131,7 @@ export function EntrySheet({ sheet }: { sheet: Entry }) {
     const r = app.addTransaction({ ...common, kind, walletId: paid > 0 ? walletId : null, paidAmount: paid, sourceTodoId: todo?.id ?? null });
     if (!r.ok) return setErrors({ form: r.error });
     haptic(14);
+    flourish("coin"); // a coin lands on the table
     if (paid > 0) localStorage.setItem(LAST_WALLET, walletId);
     // in-app budget warning at 80% / 100% (never blocks the entry)
     const mk = monthKeyOf(date);
