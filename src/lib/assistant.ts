@@ -16,7 +16,7 @@ import {
 } from "./accounting";
 import { addDays, currentMonthKey, formatDate, isValidDate, monthKeyOf, monthLabel, shiftMonth, todayISO } from "./dates";
 import { formatMoney, formatQuantity, normalizeDigits, parseQuantity, scaleToPoisha } from "./money";
-import { classifyIntent, learnedIntent, type Intent } from "./intent-model";
+import { classifyIntent, learnedIntent, type Intent, type IntentGuess } from "./intent-model";
 import { chatReply, knowledgeAnswer } from "./brain";
 import { attachExtras, monthFromText, parseAgent, pullExtras } from "./agent";
 import type { Category, Direction, Kind, Ledger, Priority, Settings, Todo, Tx, Wallet, WalletType } from "./types";
@@ -408,6 +408,7 @@ export const INTENT_LABEL: Record<Intent, string> = {
 
 export function parseAssistant(
   input: string, ledger: Ledger, d: Derived, today = todayISO(), ctx?: AssistantContext,
+  guessOverride?: IntentGuess,
 ): Reply {
   const text = normalizeDigits(input).trim();
   if (!text) return { text: tr("কী হিসাব করতে চান লিখুন। যেমন: “আজ বাজারে ৫০০ টাকা খরচ”।") };
@@ -415,7 +416,7 @@ export function parseAssistant(
   // “১০০০ টাকার বাজার, ৬০০ দিলাম”: one entry with a part-payment — not two commands.
   const partial = splitPartial(text);
   if (partial) {
-    const r = parseSingle(partial.rest, ledger, d, today, ctx);
+    const r = parseSingle(partial.rest, ledger, d, today, ctx, guessOverride);
     const dr = r.draft;
     if (dr?.type === "add" && dr.amount === partial.total) {
       const wallets = ledger.wallets.filter((w) => !w.archived);
@@ -443,7 +444,7 @@ export function parseAssistant(
   // Several commands in one message: split on আর/এবং/কমা when each part
   // carries its own amount or verb. Keep it conservative.
   const parts = text.split(/\s+(?:আর|এবং|ar|ebong)\s+|[,;]\s*/i).filter((p) => p.trim().length > 2);
-  if (parts.length > 1 && parts.every((p) => extractAmount(p).poisha != null || classifyIntent(p).confidence > 0.45)) {
+  if (!guessOverride && parts.length > 1 && parts.every((p) => extractAmount(p).poisha != null || classifyIntent(p).confidence > 0.45)) {
     const replies = parts.map((p) => parseSingle(p, ledger, d, today, ctx));
     const drafts = replies.flatMap((r) => (r.draft ? [r.draft] : []));
     if (drafts.length > 1) {
@@ -453,22 +454,22 @@ export function parseAssistant(
       };
     }
   }
-  return parseSingle(text, ledger, d, today, ctx);
+  return parseSingle(text, ledger, d, today, ctx, guessOverride);
 }
 
-function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ctx?: AssistantContext): Reply {
+function parseSingle(text: string, ledger: Ledger, d: Derived, today: string, ctx?: AssistantContext, guessOverride?: IntentGuess): Reply {
   // Agent layer first: deterministic commands for everything beyond plain entries.
   const agent = parseAgent(text, ledger, d, today, ctx);
   if (agent) return agent;
   const ex = pullExtras(text, today);
-  return attachExtras(parseCore(ex.text, ledger, d, today, ctx), ex);
+  return attachExtras(parseCore(ex.text, ledger, d, today, ctx, guessOverride), ex);
 }
 
-function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?: AssistantContext): Reply {
+function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?: AssistantContext, guessOverride?: IntentGuess): Reply {
   const tokens = tokenize(text);
   const lower = text.toLowerCase();
   const has = (set: Set<string>) => tokens.some((t) => set.has(t));
-  const guess = classifyIntent(text);
+  const guess = guessOverride ?? classifyIntent(text);
   let intent = guess.intent;
   // The user's own confirmed phrasings outrank the general model.
   const learned = learnedIntent(text);
@@ -514,7 +515,7 @@ function parseCore(text: string, ledger: Ledger, d: Derived, today: string, ctx?
       suggest: ["আজ বাজারে ৫০০ টাকা খরচ", "এই মাসে কত খরচ হলো", "তুমি কী কী করতে পারো"],
     };
   }
-  if (guess.confidence < 0.3 && MUTATING.includes(intent) && !has(DELETE_WORDS) && !has(PAY_WORDS)) {
+  if ((guess.smallConfidence ?? guess.confidence) < 0.3 && MUTATING.includes(intent) && !has(DELETE_WORDS) && !has(PAY_WORDS)) {
     return {
       ...base,
       text: tr("ঠিক বুঝতে পারিনি — আপনি কি “{0}” নাকি “{1}” করতে চাইছেন? আরেকটু স্পষ্ট করে লিখুন।", tr(INTENT_LABEL[intent]), tr(INTENT_LABEL[guess.second.intent])),

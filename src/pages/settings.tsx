@@ -9,6 +9,7 @@ import { downloadText, mergeCsvRows, parseTransactionsCsv, type CsvRow } from "@
 import { promptInstall, useInstallState } from "@/lib/install";
 import { formatNumber } from "@/lib/money";
 import { offlineReady } from "@/lib/offline";
+import { bigModelDownloaded } from "@/lib/big-model-status";
 import { listSnapshots, removeSnapshot } from "@/lib/safety";
 import { useApp } from "@/lib/store";
 import { listDaily, type VaultCopy } from "@/lib/vault";
@@ -134,6 +135,12 @@ export default function SettingsPage() {
           <li className="flex items-center gap-3 px-4 py-3">
             <Icon name="wifi-off" size={18} className="shrink-0 text-primary" />
             <span className="flex-1">{offlineReady() ? tr("অ্যাপের সব ফাইল এই ডিভাইসে আছে — নেট ছাড়াই খুলবে") : tr("একবার খোলার পর অ্যাপ নিজেকে ডিভাইসে রেখে দেয়; এরপর নেট ছাড়াই চলে")}</span>
+          </li>
+          <li className="flex items-center gap-3 px-4 py-3">
+            <Icon name="sparkle" size={18} className="shrink-0 text-primary" />
+            <span className="flex-1">{bigModelDownloaded()
+              ? tr("মুনশির বড় মডেল এই ডিভাইসে নামানো আছে — কঠিন বাক্যে অফলাইনেও দ্বিতীয় মত দেয়")
+              : tr("মুনশির বড় মডেল এখনো নামানো হয়নি — কঠিন বাক্য এলে একবার নামবে (প্রায় ১৯ MB), তারপর অফলাইনেও চলবে")}</span>
           </li>
           <li className="flex items-center gap-3 px-4 py-3">
             <Icon name="shield" size={18} className={cx("shrink-0", persisted ? "text-primary" : "text-goldink")} />

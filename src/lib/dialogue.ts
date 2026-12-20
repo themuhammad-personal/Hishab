@@ -19,6 +19,7 @@ import {
   type AssistantContext, type Reply,
 } from "./assistant";
 import type { Ledger } from "./types";
+import type { IntentGuess } from "./intent-model";
 
 export interface DialogueState extends AssistantContext {
   /** The assistant asked for one missing detail of this command. */
@@ -96,9 +97,9 @@ export interface Turn {
 }
 
 /** One turn of conversation: resolve the follow-up, parse, remember what the next turn may lean on. */
-export function converse(input: string, ledger: Ledger, d: Derived, state: DialogueState, today = todayISO()): Turn {
+export function converse(input: string, ledger: Ledger, d: Derived, state: DialogueState, today = todayISO(), guessOverride?: IntentGuess): Turn {
   const said = resolveTurn(input, state, ledger);
-  const reply = parseAssistant(said, ledger, d, today, state);
+  const reply = parseAssistant(said, ledger, d, today, state, guessOverride);
   const hasDraft = Boolean(reply.draft || reply.drafts?.length);
   const next: DialogueState = {
     ...state,
