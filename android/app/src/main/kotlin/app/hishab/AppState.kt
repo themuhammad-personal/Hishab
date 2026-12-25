@@ -95,6 +95,13 @@ class AppState(context: Context) {
         show(tr("লেনদেন মুছে ফেলা হয়েছে"), actionLabel = tr("ফিরিয়ে আনুন")) { commit(Ops.setTransactionDeleted(ledger, id, false)) }
     }
 
+    fun dailyCopies(): List<String> = file.days()
+    fun restoreDay(day: String) {
+        val l = file.readDay(day)
+        if (l == null) show(tb("এই কপিটি পড়া যাচ্ছে না", "This copy cannot be read"), true)
+        else { snapshot(); commit(l); show(tb("আগের কপি ফেরানো হয়েছে", "The earlier copy has been restored")) }
+    }
+
     /** A copy of the books before anything that replaces them. */
     fun snapshot() {
         val text = Backup.make(ledger)

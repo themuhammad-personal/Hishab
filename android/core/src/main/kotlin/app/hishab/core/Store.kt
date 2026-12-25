@@ -174,6 +174,11 @@ class LedgerFile(private val dir: File) {
     private val main = File(dir, "ledger.json")
     private val previous = File(dir, "ledger.prev.json")
 
+    private val daily = File(dir, "daily")
+    /** Dates that have a copy, newest first. */
+    fun days(): List<String> = daily.list().orEmpty().filter { it.endsWith(".json") }.map { it.removeSuffix(".json") }.sortedDescending()
+    fun readDay(day: String): Ledger? = read(File(daily, "$day.json"))
+
     private fun read(f: File): Ledger? = try {
         if (!f.isFile) null else {
             val j = Json.parse(f.readText())
@@ -189,11 +194,17 @@ class LedgerFile(private val dir: File) {
     }
 
     /** Throws on failure; the caller keeps the ledger in memory and retries. */
-    fun save(l: Ledger) {
+    fun save(l: Ledger, today: String = Dates.today()) {
         dir.mkdirs()
         val tmp = File(dir, "ledger.tmp")
         FileOutputStream(tmp).use { it.write(Json.write(l.json()).toByteArray()); it.fd.sync() }
         if (main.isFile && read(main) != null) Files.copy(main.toPath(), previous.toPath(), StandardCopyOption.REPLACE_EXISTING)
         Files.move(tmp.toPath(), main.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        // one copy per day, the last seven days (the web keeps the same in IndexedDB); best effort
+        runCatching {
+            daily.mkdirs()
+            main.copyTo(File(daily, "$today.json"), overwrite = true)
+            days().drop(7).forEach { File(daily, "$it.json").delete() }
+        }
     }
 }

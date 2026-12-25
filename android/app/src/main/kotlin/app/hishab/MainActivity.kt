@@ -36,12 +36,16 @@ import app.hishab.core.*
 /** Everything that touches a file: the system picker and share sheet replace the browser's downloads. */
 class Files(val saveBackup: () -> Unit, val shareBackup: () -> Unit, val openBackup: () -> Unit, val exportCsv: (String?) -> Unit, val openCsv: () -> Unit)
 
+class Holder(application: android.app.Application) : androidx.lifecycle.AndroidViewModel(application) {
+    val state by lazy { AppState(application) }
+}
+
 class MainActivity : ComponentActivity() {
     lateinit var state: AppState
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         IconPaths.load(this)
-        state = AppState(this)
+        state = androidx.lifecycle.ViewModelProvider(this)[Holder::class.java].state
         setContent { HishabApp(state) }
     }
     override fun onStop() {

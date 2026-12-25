@@ -632,6 +632,20 @@ fun SettingsPage(app: AppState, files: Files) {
         Btn(tb("সব লেনদেন CSV", "All transactions CSV"), Modifier.padding(top = 8.dp).fillMaxWidth(), "download", "outline") { files.exportCsv(null) }
         Btn(tb("CSV থেকে যোগ করুন", "Add from CSV"), Modifier.padding(top = 8.dp).fillMaxWidth(), "upload", "outline", files.openCsv)
     }
+    val copies = app.dailyCopies()
+    if (copies.isNotEmpty()) {
+        SectionTitle(tb("এই ফোনের দৈনিক কপি", "Daily copies on this phone"), "clock")
+        Card {
+            copies.forEach { day ->
+                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    T(Dates.format(day, true), modifier = Modifier.weight(1f))
+                    Btn(tb("ফিরিয়ে আনুন", "Restore"), style = "soft") {
+                        app.confirm = Confirm(tb("এই দিনের কপি ফেরাবেন?", "Restore this day's copy?"), tb("বর্তমান খাতার জায়গায় এই কপি বসবে।", "It replaces the current books."), tb("ফেরান", "Restore")) { app.restoreDay(day) }
+                    }
+                }
+            }
+        }
+    }
     SectionTitle(tb("বিপদ এলাকা", "Danger zone"), "alert")
     Btn(tb("সব মুছে ফেলুন", "Erase everything"), Modifier.fillMaxWidth(), "trash", "danger") {
         app.confirm = Confirm(tb("সব হিসাব মুছে ফেলবেন?", "Erase all your books?"), tb("আগে ব্যাকআপ ফাইল নিয়ে রাখুন। নিশ্চিত করতে “মুছুন” লিখুন।", "Save a backup file first. Type “delete” to confirm."), tb("সব মুছুন", "Erase all"), tb("মুছুন", "delete")) {
