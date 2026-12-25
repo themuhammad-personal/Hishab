@@ -572,7 +572,7 @@ fun CategoriesPage(app: AppState) {
     var kind by rememberSaveable { mutableStateOf("expense") }
     var showArchived by rememberSaveable { mutableStateOf(false) }
     val spend = Accounting.categorySpend(app.derived, app.month, kind).associateBy { it.categoryId }
-    val list = app.ledger.categories.filter { it.kind == kind }.sortedWith(compareByDescending<Category> { spend[it.id]?.amount ?: 0 }.thenBy { it.sortOrder })
+    val list = app.ledger.categories.filter { it.kind == kind }.sortedWith(compareByDescending<Category> { spend[it.id]?.amount ?: 0L }.thenBy { it.sortOrder })
     PageHeader(tb("ক্যাটাগরি", "Categories"), tr("আয়-খরচকে নিজের মতো সাজিয়ে নিন"))
     Segmented(listOf("expense" to tr("খরচ"), "income" to tr("আয়")), kind) { kind = it }
     MonthSwitcher(app)
