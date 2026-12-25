@@ -99,13 +99,23 @@ private fun rememberFiles(app: AppState): Files {
         val parsed = Backup.parse(read(uri) ?: "")
         val l = parsed.ledger
         if (l == null) app.show(parsed.errors.first(), true)
-        else app.confirm = Confirm(tb("ব্যাকআপ ফেরাবেন?", "Restore this backup?"),
-            tb("ফাইলে ${Money.formatNumber(l.transactions.count { !it.deleted }.toLong())}টি লেনদেন আছে। বর্তমান খাতার সাথে একত্র করা হবে।", "The file has ${Money.formatNumber(l.transactions.count { !it.deleted }.toLong())} entries. It will be merged with the current books."),
-            tb("একত্র করুন", "Merge")) {
-            val merged = Backup.merge(app.ledger, l)
-            val errors = Backup.validate(merged)
-            if (errors.isNotEmpty()) app.show(tr("একত্র করা যায়নি: ") + errors[0], true)
-            else { app.snapshot(); app.commit(merged); app.show(tb("ব্যাকআপ ফেরানো হয়েছে", "Backup restored")) }
+        else {
+            fun n(v: Int) = Money.formatNumber(v.toLong())
+            val c = l
+            app.confirm = Confirm(tr("ফাইলে যা আছে — “") + uri.lastPathSegment.orEmpty().substringAfterLast('/') + "”",
+                n(c.transactions.count { !it.deleted }) + tr("টি লেনদেন ·") + " " + n(c.wallets.size) + tr("টি ওয়ালেট ·") + " " + n(c.categories.size) + tr("টি ক্যাটাগরি ·") + " " +
+                    n(c.payments.count { !it.deleted }) + tr("টি পরিশোধ। ফাইলটি পুরোপুরি যাচাই হয়েছে।") + "\n\n" + tr("মিলিয়ে নিন") + " " + tr("— এই খাতার সাথে যোগ হবে, কিছু হারাবে না।") + " " +
+                    tr("বদলে দিন") + " " + tr("— এই খাতা সরে ফাইলের খাতা বসবে (আগেরটির নিরাপত্তা কপি থাকবে)।"),
+                tr("মিলিয়ে নিন"), altLabel = tr("বদলে দিন"), alt = {
+                    app.confirm = Confirm(tr("পুরো খাতা বদলে দেবেন?"), tr("এই ডিভাইসের বর্তমান সব হিসাব সরে গিয়ে ফাইলের খাতা বসবে। বর্তমানটির একটি নিরাপত্তা কপি রাখা হবে।"), tr("বদলে দিন")) {
+                        app.snapshot(); app.commit(c); app.show(tr("খাতা ফাইল থেকে ফেরানো হয়েছে"))
+                    }
+                }) {
+                val merged = Backup.merge(app.ledger, c)
+                val errors = Backup.validate(merged)
+                if (errors.isNotEmpty()) app.show(tr("একত্র করা যায়নি: ") + errors[0] + tr(". পূর্ণ ব্যাকআপ দিয়ে প্রতিস্থাপন করুন।"), true)
+                else { app.snapshot(); app.commit(merged); app.show(tr("ব্যাকআপ খাতার সাথে মেলানো হয়েছে")) }
+            }
         }
     }
     val openCsv = rememberLauncherForActivityResult(OpenDocument()) { uri ->
@@ -116,8 +126,18 @@ private fun rememberFiles(app: AppState): Files {
         val errors = Backup.validate(merged.ledger)
         if (errors.isNotEmpty()) app.show(tr("CSV যোগ করা যায়নি: ") + errors[0], true)
         else {
-            if (merged.added > 0) { app.snapshot(); app.commit(merged.ledger) }
-            app.show(tb("${Money.formatNumber(merged.added.toLong())}টি যোগ হলো, ${Money.formatNumber(merged.skipped.toLong())}টি আগে থেকেই ছিল", "${merged.added} added, ${merged.skipped} already there"))
+            fun n(v: Int) = Money.formatNumber(v.toLong())
+            var body = n(parsed.rows.size) + tr("টি সারি:") + " " + n(merged.added) + tr("টি নতুন লেনদেন যোগ হবে")
+            if (merged.skipped > 0) body += ", " + n(merged.skipped) + tr("টি আগে থেকেই খাতায় আছে বলে বাদ যাবে")
+            if (merged.newCategories > 0) body += ", " + n(merged.newCategories) + tr("টি নতুন ক্যাটাগরি তৈরি হবে")
+            if (merged.newWallets > 0) body += ", " + n(merged.newWallets) + tr("টি নতুন ওয়ালেট তৈরি হবে")
+            app.confirm = Confirm(tr("CSV-তে যা আছে — “") + uri.lastPathSegment.orEmpty().substringAfterLast('/') + "”",
+                body + "।\n\n" + tr("CSV-তে পরিশোধের আলাদা তারিখ বা বাকির শেষ তারিখ থাকে না; পরিশোধিত অংশ লেনদেনের তারিখেই ধরা হবে।"), tr("খাতায় যোগ করুন")) {
+                // merge again at confirm time, so nothing written meanwhile is lost
+                val now = Csv.merge(app.ledger, parsed.rows)
+                if (now.added > 0) { app.snapshot(); app.commit(now.ledger) }
+                app.show(tr("{0}টি লেনদেন খাতায় উঠেছে", n(now.added)))
+            }
         }
     }
     fun backupName() = "hishab-backup-${Dates.today()}.json"
@@ -185,8 +205,11 @@ private fun Shell(app: AppState) {
             // masthead
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBtn("menu", tb("প্রধান মেনু", "Main menu")) { app.menuOpen = true }
-                T(tb("হিসাব", "Hishab"), 30.sp, pal.primary, font = displayFont, modifier = Modifier.weight(1f).padding(start = 6.dp).clickable { app.route = "home" })
-                IconBtn("settings", tb("সেটিংস ও ব্যাকআপ", "Settings & backup")) { app.route = "settings" }
+                Row(Modifier.weight(1f).clickable { app.route = "home" }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Art("logo", Modifier.size(32.dp)); Spacer(Modifier.width(8.dp))
+                    T(tb("হিসাব", "Hishab"), 30.sp, pal.primary, font = displayFont)
+                }
+                IconBtn("device", tr("ডেটা শুধু এই ডিভাইসে সংরক্ষিত")) { app.route = "settings" }
             }
             if (app.saveFailed) Row(Modifier.fillMaxWidth().background(pal.roseSoft).clickable { app.persist() }.padding(12.dp)) {
                 T(tb("সংরক্ষণ করা যায়নি! লেখা এখনো আছে — জায়গা খালি করে এখানে চাপুন, বা ব্যাকআপ ফাইল নিন।", "Could not save! Your entries are still here — free some space and tap, or take a backup file."), 14.sp, pal.rose, true)
@@ -240,6 +263,7 @@ private fun Shell(app: AppState) {
                         T(c.body, 14.sp, pal.muted)
                         if (c.typeToConfirm != null) Field("", typed, { typed = it }, c.typeToConfirm)
                         Spacer(Modifier.height(14.dp))
+                        if (c.altLabel != null) Btn(c.altLabel, Modifier.fillMaxWidth().padding(bottom = 8.dp), "refresh", "danger") { app.confirm = null; c.alt?.invoke() }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Btn(tb("থাক", "Cancel"), Modifier.weight(1f), style = "outline") { app.confirm = null }
                             Btn(c.label, Modifier.weight(1f)) {
@@ -269,8 +293,8 @@ private fun Dock(app: AppState) {
         Row(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(Color(0xFF173640)).padding(5.dp)) {
             listOf(NAV[0], NAV[1], NAV[2]).forEach { (route, name, icon) ->
                 val on = app.route == route
-                Row(Modifier.weight(if (on) 1.6f else 1f).heightIn(min = 48.dp).clip(RoundedCornerShape(22.dp))
-                    .background(if (on) Color(0xFFEBC56E) else Color.Transparent).clickable { app.route = route }.semantics { contentDescription = label(name) },
+                Row((if (on) Modifier.padding(horizontal = 2.dp) else Modifier.weight(1f)).heightIn(min = 48.dp).clip(RoundedCornerShape(22.dp))
+                    .background(if (on) Color(0xFFEBC56E) else Color.Transparent).clickable { app.route = route }.semantics { contentDescription = label(name) }.padding(horizontal = if (on) 14.dp else 0.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Icon(icon, 21.dp, if (on) Color(0xFF2A1C02) else Color(0xA8F0F6F4))
                     if (on) { Spacer(Modifier.width(6.dp)); T(label(name), 13.sp, Color(0xFF2A1C02), true, lines = 1) }
@@ -278,10 +302,10 @@ private fun Dock(app: AppState) {
             }
         }
         val (addLabel, sheet) = contextAdd(app)
-        Box(Modifier.padding(start = 8.dp).size(58.dp).clip(CircleShape).background(Color(0xFFDFAE48)).clickable { app.sheet = sheet }
-            .semantics { contentDescription = addLabel }, Alignment.Center) { Icon("plus", 28.dp, Color(0xFF2A1C02), 2.4f) }
-        Box(Modifier.padding(start = 8.dp).size(58.dp).clip(CircleShape).background(Color(0xFFA8301F)).clickable { app.sheet = Sheet.Munshi }
-            .semantics { contentDescription = tb("মুনশি", "Munshi") }, Alignment.Center) { T("মু", 24.sp, Color(0xFFFFF4DE), font = Brush_) }
+        Box(Modifier.padding(start = 8.dp).size(56.dp).clip(CircleShape).clickable { app.sheet = sheet }
+            .semantics { contentDescription = addLabel }, Alignment.Center) { Art("coin", Modifier.fillMaxSize()) }
+        Box(Modifier.padding(start = 8.dp).size(62.dp).clip(CircleShape).clickable { app.sheet = Sheet.Munshi }
+            .semantics { contentDescription = tb("মুনশি", "Munshi") }, Alignment.Center) { Art("seal", Modifier.fillMaxSize()) }
     }
 }
 

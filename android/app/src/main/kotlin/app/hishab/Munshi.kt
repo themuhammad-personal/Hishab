@@ -127,6 +127,7 @@ private fun send(app: AppState, context: Context) {
 @Composable
 fun MunshiSheet(app: AppState) {
     val context = LocalContext.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val m = app.munshi
     SheetTitle(app, say("মুনশি", "Munshi"), say("ফোনেই চলে, ইন্টারনেট লাগে না", "Runs on the phone, no internet needed"))
     if (m.log.isEmpty()) T(say("যেমন বলুন: “আজ বাজারে ৫০০ টাকা খরচ”, “রহিমের কাছে ২০০ টাকা পাব”, “হাতে কত টাকা আছে?”", "For example: “spent 500 at the bazaar”, “Rahim owes me 200”, “balance koto?”"), 14.sp, pal.muted)
@@ -157,6 +158,6 @@ fun MunshiSheet(app: AppState) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) { Field("", m.input, { m.input = it }, say("মুনশিকে লিখুন…", "Write to Munshi…")) }
-        Btn("", icon = "send") { send(app, context) }
+        Btn("", icon = "send") { focus.clearFocus(); send(app, context) }
     }
 }

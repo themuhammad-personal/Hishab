@@ -23,7 +23,8 @@ sealed class Sheet {
     object Munshi : Sheet()
 }
 
-data class Confirm(val title: String, val body: String, val label: String, val typeToConfirm: String? = null, val run: () -> Unit)
+data class Confirm(val title: String, val body: String, val label: String, val typeToConfirm: String? = null,
+                   val altLabel: String? = null, val alt: (() -> Unit)? = null, val run: () -> Unit)
 data class Toast(val id: Long, val message: String, val error: Boolean = false, val actionLabel: String? = null, val action: (() -> Unit)? = null)
 
 class AppState(context: Context) {

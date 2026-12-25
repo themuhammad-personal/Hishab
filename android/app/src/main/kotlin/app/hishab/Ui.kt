@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -234,4 +235,13 @@ fun Empty(icon: String, title: String, body: String? = null) {
         T(title, 17.sp, bold = true)
         if (body != null) T(body, 14.sp, pal.muted)
     }
+}
+
+/* ---------------- drawings captured from the web app (android/tools/art.mjs) ---------------- */
+
+@Composable
+fun Art(name: String, modifier: Modifier = Modifier, scale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Fit) {
+    val context = LocalContext.current
+    val image = remember(name) { context.assets.open("art/$name.png").use { android.graphics.BitmapFactory.decodeStream(it) }.asImageBitmap() }
+    Image(image, null, modifier, contentScale = scale)
 }
