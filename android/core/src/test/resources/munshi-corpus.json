@@ -1,0 +1,2658 @@
+{
+  "description": "Curated regression corpus, not a blind general-language benchmark. Generated item/amount variations and hand-authored safety/agent cases are both explicitly labelled.",
+  "cases": [
+    {
+      "id": "munshi-001",
+      "text": "আজ বাজার ২০ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 2000
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-002",
+      "text": "বাজার কিনলাম 73 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 7300
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-003",
+      "text": "গতকাল বাজার ১২৬ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12600
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-004",
+      "text": "বাজার বাবদ ৳179 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 17900
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-005",
+      "text": "বাজার ২৩২ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 23200
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-006",
+      "text": "আজ চাল ১৫৭ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 15700
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-007",
+      "text": "চাল কিনলাম 210 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 21000
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-008",
+      "text": "গতকাল চাল ২৬৩ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 26300
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-009",
+      "text": "চাল বাবদ ৳316 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 31600
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-010",
+      "text": "চাল ৩৬৯ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 36900
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-011",
+      "text": "আজ ডাল ২৯৪ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 29400
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-012",
+      "text": "ডাল কিনলাম 347 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 34700
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-013",
+      "text": "গতকাল ডাল ৪০০ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 40000
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-014",
+      "text": "ডাল বাবদ ৳453 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 45300
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-015",
+      "text": "ডাল ৫০৬ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 50600
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-016",
+      "text": "আজ সবজি ৪৩১ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 43100
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-017",
+      "text": "সবজি কিনলাম 484 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 48400
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-018",
+      "text": "গতকাল সবজি ৫৩৭ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 53700
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-019",
+      "text": "সবজি বাবদ ৳590 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 59000
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-020",
+      "text": "সবজি ৬৪৩ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 64300
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-021",
+      "text": "আজ মাছ ৫৬৮ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 56800
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-022",
+      "text": "মাছ কিনলাম 621 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 62100
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-023",
+      "text": "গতকাল মাছ ৬৭৪ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 67400
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-024",
+      "text": "মাছ বাবদ ৳727 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 72700
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-025",
+      "text": "মাছ ৭৮০ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78000
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-026",
+      "text": "আজ ডিম ৭০৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 70500
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-027",
+      "text": "ডিম কিনলাম 758 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 75800
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-028",
+      "text": "গতকাল ডিম ৮১১ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 81100
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-029",
+      "text": "ডিম বাবদ ৳864 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 86400
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-030",
+      "text": "ডিম ৯১৭ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 91700
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-031",
+      "text": "আজ রিকশা ভাড়া ৮৪২ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 84200
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-032",
+      "text": "রিকশা ভাড়া কিনলাম 895 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 89500
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-033",
+      "text": "গতকাল রিকশা ভাড়া ৯৪৮ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 94800
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-034",
+      "text": "রিকশা ভাড়া বাবদ ৳1001 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 100100
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-035",
+      "text": "রিকশা ভাড়া ১০৫৪ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 105400
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-036",
+      "text": "আজ বাস ভাড়া ৯৭৯ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 97900
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-037",
+      "text": "বাস ভাড়া কিনলাম 1032 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 103200
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-038",
+      "text": "গতকাল বাস ভাড়া ১০৮৫ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 108500
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-039",
+      "text": "বাস ভাড়া বাবদ ৳1138 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 113800
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-040",
+      "text": "বাস ভাড়া ১১৯১ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 119100
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-041",
+      "text": "আজ ওষুধ ১১১৬ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 111600
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-042",
+      "text": "ওষুধ কিনলাম 1169 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 116900
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-043",
+      "text": "গতকাল ওষুধ ১২২২ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 122200
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-044",
+      "text": "ওষুধ বাবদ ৳1275 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 127500
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-045",
+      "text": "ওষুধ ১৩২৮ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 132800
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-046",
+      "text": "আজ বই ১২৫৩ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 125300
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-047",
+      "text": "বই কিনলাম 1306 টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 130600
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-048",
+      "text": "গতকাল বই ১৩৫৯ টাকার খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 135900
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-049",
+      "text": "বই বাবদ ৳1412 দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 141200
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-050",
+      "text": "বই ১৪৬৫ টাকা দিয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 146500
+      },
+      "language": "bn",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-051",
+      "text": "ajke bazar 35 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 3500
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-052",
+      "text": "bazar 66 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 6600
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-053",
+      "text": "gotokal bazar 97 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 9700
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-054",
+      "text": "bazar 128 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12800
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-055",
+      "text": "bazar babod 159 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 15900
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-056",
+      "text": "ajke chal 102 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 10200
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-057",
+      "text": "chal 133 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 13300
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-058",
+      "text": "gotokal chal 164 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 16400
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-059",
+      "text": "chal 195 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 19500
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-060",
+      "text": "chal babod 226 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 22600
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-061",
+      "text": "ajke dal 169 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 16900
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-062",
+      "text": "dal 200 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 20000
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-063",
+      "text": "gotokal dal 231 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 23100
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-064",
+      "text": "dal 262 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 26200
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-065",
+      "text": "dal babod 293 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 29300
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-066",
+      "text": "ajke sobji 236 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 23600
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-067",
+      "text": "sobji 267 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 26700
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-068",
+      "text": "gotokal sobji 298 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 29800
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-069",
+      "text": "sobji 329 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 32900
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-070",
+      "text": "sobji babod 360 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 36000
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-071",
+      "text": "ajke mach 303 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 30300
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-072",
+      "text": "mach 334 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 33400
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-073",
+      "text": "gotokal mach 365 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 36500
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-074",
+      "text": "mach 396 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 39600
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-075",
+      "text": "mach babod 427 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 42700
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-076",
+      "text": "ajke dim 370 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 37000
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-077",
+      "text": "dim 401 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 40100
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-078",
+      "text": "gotokal dim 432 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 43200
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-079",
+      "text": "dim 463 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 46300
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-080",
+      "text": "dim babod 494 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 49400
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-081",
+      "text": "ajke rickshaw bhara 437 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 43700
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-082",
+      "text": "rickshaw bhara 468 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 46800
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-083",
+      "text": "gotokal rickshaw bhara 499 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 49900
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-084",
+      "text": "rickshaw bhara 530 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 53000
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-085",
+      "text": "rickshaw bhara babod 561 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 56100
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-086",
+      "text": "ajke bus vara 504 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 50400
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-087",
+      "text": "bus vara 535 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 53500
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-088",
+      "text": "gotokal bus vara 566 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 56600
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-089",
+      "text": "bus vara 597 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 59700
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-090",
+      "text": "bus vara babod 628 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 62800
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-091",
+      "text": "ajke osud 571 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 57100
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-092",
+      "text": "osud 602 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 60200
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-093",
+      "text": "gotokal osud 633 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 63300
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-094",
+      "text": "osud 664 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 66400
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-095",
+      "text": "osud babod 695 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 69500
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-096",
+      "text": "ajke boi 638 taka khoroch",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 63800
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-097",
+      "text": "boi 669 tk dilam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 66900
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-098",
+      "text": "gotokal boi 700 taka kinechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 70000
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-099",
+      "text": "boi 731 taka khoroch korlam",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 73100
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-100",
+      "text": "boi babod 762 taka diyechi",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 76200
+      },
+      "language": "banglish",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-101",
+      "text": "আজ রিক্সা ভাড়া ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-102",
+      "text": "ajke রিক্সা ভাড়া 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-103",
+      "text": "আজ রিক্সা ভাড়া ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-104",
+      "text": "ajke রিক্সা ভাড়া 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-105",
+      "text": "আজ রিক্সা ভাড়া ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-106",
+      "text": "আজ রিশকা ভাড়া ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-107",
+      "text": "ajke রিশকা ভাড়া 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-108",
+      "text": "আজ রিশকা ভাড়া ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-109",
+      "text": "ajke রিশকা ভাড়া 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-110",
+      "text": "আজ রিশকা ভাড়া ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-111",
+      "text": "আজ ওসুধ ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-112",
+      "text": "ajke ওসুধ 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-113",
+      "text": "আজ ওসুধ ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-114",
+      "text": "ajke ওসুধ 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-115",
+      "text": "আজ ওসুধ ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-116",
+      "text": "আজ অষুধ ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-117",
+      "text": "ajke অষুধ 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-118",
+      "text": "আজ অষুধ ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-119",
+      "text": "ajke অষুধ 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-120",
+      "text": "আজ অষুধ ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-121",
+      "text": "আজ বিদ্দুত বিল ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-122",
+      "text": "ajke বিদ্দুত বিল 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-123",
+      "text": "আজ বিদ্দুত বিল ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-124",
+      "text": "ajke বিদ্দুত বিল 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-125",
+      "text": "আজ বিদ্দুত বিল ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-126",
+      "text": "আজ riksa bhara ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-127",
+      "text": "ajke riksa bhara 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-128",
+      "text": "আজ riksa bhara ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-129",
+      "text": "ajke riksa bhara 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-130",
+      "text": "আজ riksa bhara ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-131",
+      "text": "আজ riksaw vara ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-132",
+      "text": "ajke riksaw vara 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-133",
+      "text": "আজ riksaw vara ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-134",
+      "text": "ajke riksaw vara 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-135",
+      "text": "আজ riksaw vara ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-136",
+      "text": "আজ caal ৪৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 4500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-137",
+      "text": "ajke caal 80 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 8000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-138",
+      "text": "আজ caal ১২৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-139",
+      "text": "ajke caal 350 taka khoroc",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 35000
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-140",
+      "text": "আজ caal ৭৮৫ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 78500
+      },
+      "language": "typo",
+      "category": "expense"
+    },
+    {
+      "id": "munshi-141",
+      "text": "বেতন পেলাম ১৫০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-142",
+      "text": "বেতন পেলাম ১৮০৫০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1805000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-143",
+      "text": "বেতন পেলাম ২৫০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 2500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-144",
+      "text": "বেতন পেলাম ৩৫০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 3500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-145",
+      "text": "বেতন পেলাম ৫০০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 5000000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-146",
+      "text": "১৫০০০ টাকা বেতন পেয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-147",
+      "text": "১৮০৫০ টাকা বেতন পেয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1805000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-148",
+      "text": "২৫০০০ টাকা বেতন পেয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 2500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-149",
+      "text": "৩৫০০০ টাকা বেতন পেয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 3500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-150",
+      "text": "৫০০০০ টাকা বেতন পেয়েছি",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 5000000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-151",
+      "text": "আজ বেতন 15000 টাকা পেলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-152",
+      "text": "আজ বেতন 18050 টাকা পেলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1805000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-153",
+      "text": "আজ বেতন 25000 টাকা পেলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 2500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-154",
+      "text": "আজ বেতন 35000 টাকা পেলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 3500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-155",
+      "text": "আজ বেতন 50000 টাকা পেলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 5000000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-156",
+      "text": "salary received 15000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1500000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-157",
+      "text": "salary received 18050 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1805000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-158",
+      "text": "salary received 25000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 2500000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-159",
+      "text": "salary received 35000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 3500000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-160",
+      "text": "salary received 50000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 5000000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-161",
+      "text": "beton pelam 15000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1500000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-162",
+      "text": "beton pelam 18050 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1805000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-163",
+      "text": "beton pelam 25000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 2500000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-164",
+      "text": "beton pelam 35000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 3500000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-165",
+      "text": "beton pelam 50000 taka",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 5000000
+      },
+      "language": "banglish",
+      "category": "income"
+    },
+    {
+      "id": "munshi-166",
+      "text": "মাইনে পেলাম ১৫০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-167",
+      "text": "মাইনে পেলাম ১৮০৫০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 1805000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-168",
+      "text": "মাইনে পেলাম ২৫০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 2500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-169",
+      "text": "মাইনে পেলাম ৩৫০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 3500000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-170",
+      "text": "মাইনে পেলাম ৫০০০০ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 5000000
+      },
+      "language": "bn",
+      "category": "income"
+    },
+    {
+      "id": "munshi-171",
+      "text": "রহিমকে ৫০০ টাকা ধার দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 50000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "receivable"
+    },
+    {
+      "id": "munshi-172",
+      "text": "রহিম থেকে ১০০০ টাকা ধার নিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 100000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-173",
+      "text": "রহিম স্টোরে ৭৫০ টাকা বাকি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 75000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-174",
+      "text": "করিমকে ৬০০ টাকা ধার দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 60000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "receivable"
+    },
+    {
+      "id": "munshi-175",
+      "text": "করিম থেকে ১১০০ টাকা ধার নিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 110000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-176",
+      "text": "করিম স্টোরে ৮৫০ টাকা বাকি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 85000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-177",
+      "text": "সুমনকে ৭০০ টাকা ধার দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 70000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "receivable"
+    },
+    {
+      "id": "munshi-178",
+      "text": "সুমন থেকে ১২০০ টাকা ধার নিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 120000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-179",
+      "text": "সুমন স্টোরে ৯৫০ টাকা বাকি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 95000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-180",
+      "text": "রুবেলকে ৮০০ টাকা ধার দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 80000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "receivable"
+    },
+    {
+      "id": "munshi-181",
+      "text": "রুবেল থেকে ১৩০০ টাকা ধার নিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 130000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-182",
+      "text": "রুবেল স্টোরে ১০৫০ টাকা বাকি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 105000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-183",
+      "text": "হাসানকে ৯০০ টাকা ধার দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "income",
+        "amount": 90000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "receivable"
+    },
+    {
+      "id": "munshi-184",
+      "text": "হাসান থেকে ১৪০০ টাকা ধার নিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 140000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-185",
+      "text": "হাসান স্টোরে ১১৫০ টাকা বাকি",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 115000,
+        "paidAmount": 0
+      },
+      "language": "bn",
+      "category": "payable"
+    },
+    {
+      "id": "munshi-186",
+      "text": "আজ বাজারে ৫০০ টাকা খরচ করিনি",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-187",
+      "text": "চাল ৫০০ টাকা কিনিনি",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-188",
+      "text": "বেতন ৩৫০০০ টাকা পাইনি",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-189",
+      "text": "রিকশা ভাড়া ৬০ টাকা দিইনি",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-190",
+      "text": "বাজার ২০০ টাকা লিখো না",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-191",
+      "text": "আমার বেতন ২৫০০০ টাকা পেলাম না",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-192",
+      "text": "৫০০ টাকা দিয়েছি না",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-193",
+      "text": "ওষুধ ৮০ টাকা কিনিনি",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-194",
+      "text": "বাজার ৫০০ টাকা দিলাম না",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-195",
+      "text": "চাল ১০০ টাকা খরচ না",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-196",
+      "text": "bazar 500 taka khoroch korini",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-197",
+      "text": "salary 35000 taka paini",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-198",
+      "text": "rickshaw 60 taka deini",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-199",
+      "text": "chal 100 taka kinini",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-200",
+      "text": "bazar 500 taka dilam na",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-201",
+      "text": "don't add 500 taka expense",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-202",
+      "text": "didn't spend 500 taka",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-203",
+      "text": "do not add 500 taka",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-204",
+      "text": "বিকাশে ৫০০ টাকা দেইনি",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-205",
+      "text": "আজ বাজার ১৫০০ টাকা দেইনাই",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "negation"
+    },
+    {
+      "id": "munshi-206",
+      "text": "১০ ডলার খরচ",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-207",
+      "text": "বেতন ৫০০ USD পেলাম",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-208",
+      "text": "চাল ২০ রুপি",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-209",
+      "text": "বাজার ১০০ INR",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-210",
+      "text": "৫০ ইউরো খরচ",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-211",
+      "text": "10 EUR spent",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-212",
+      "text": "salary 100 GBP",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-213",
+      "text": "৫০ রিয়াল দিলাম",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-214",
+      "text": "২০ দিরহাম খরচ",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-215",
+      "text": "grocery $15",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-216",
+      "text": "বাজার €10",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-217",
+      "text": "£30 income",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-218",
+      "text": "₹500 expense",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-219",
+      "text": "50 AED khoroch",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-220",
+      "text": "20 SAR paid",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "foreign-currency"
+    },
+    {
+      "id": "munshi-221",
+      "text": "বাজারে আড়াইশ টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 25000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-222",
+      "text": "রিকশায় দেড়শ টাকা দিলাম",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 15000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-223",
+      "text": "বাজারে আড়াইশো টাকা খরচ",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 25000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-224",
+      "text": "চাল দেড় হাজার টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 150000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-225",
+      "text": "চাল আড়াই হাজার টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 250000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-226",
+      "text": "বাজারে সাড়ে তিন হাজার টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 350000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-227",
+      "text": "বাজারে পাঁচশো টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 50000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-228",
+      "text": "বাজারে একশো বিশ টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 12000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-229",
+      "text": "চাল ১.১৫ হাজার টাকা",
+      "expected": {
+        "type": "add",
+        "kind": "expense",
+        "amount": 115000
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-230",
+      "text": "চাল 1.005 টাকা খরচ",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "number-words"
+    },
+    {
+      "id": "munshi-231",
+      "text": "report dekhao",
+      "expected": {
+        "type": "navigate"
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-232",
+      "text": "baki khata kholo",
+      "expected": {
+        "type": "navigate"
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-233",
+      "text": "রিপোর্ট দেখাও",
+      "expected": {
+        "type": "navigate"
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-234",
+      "text": "ওয়ালেট খোলো",
+      "expected": {
+        "type": "navigate"
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-235",
+      "text": "home dekhao",
+      "expected": {
+        "type": "navigate"
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-236",
+      "text": "shopping list dekhao",
+      "expected": {
+        "type": "navigate"
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-237",
+      "text": "ডার্ক মোড চালু করো",
+      "expected": {
+        "type": "settings"
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-238",
+      "text": "dark mode chalu koro",
+      "expected": {
+        "type": "settings"
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-239",
+      "text": "english digit koro",
+      "expected": {
+        "type": "settings"
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-240",
+      "text": "বাংলা সংখ্যা করো",
+      "expected": {
+        "type": "settings"
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-241",
+      "text": "backup download koro",
+      "expected": {
+        "type": "action"
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-242",
+      "text": "ব্যাকআপ ডাউনলোড করো",
+      "expected": {
+        "type": "action"
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-243",
+      "text": "ajke koto khoroch holo",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-244",
+      "text": "e mashe koto bachlo",
+      "expected": {
+        "type": null
+      },
+      "language": "banglish",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-245",
+      "text": "এই মাসে কত খরচ হলো",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-246",
+      "text": "মোট ব্যালান্স কত",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-247",
+      "text": "তোমার সীমাবদ্ধতা কী",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-248",
+      "text": "তুমি কে",
+      "expected": {
+        "type": null
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-249",
+      "text": "চাল খুঁজে দাও",
+      "expected": {
+        "type": "navigate"
+      },
+      "language": "bn",
+      "category": "agent"
+    },
+    {
+      "id": "munshi-250",
+      "text": "গত মাসের রিপোর্ট দেখাও",
+      "expected": {
+        "type": "action"
+      },
+      "language": "bn",
+      "category": "agent"
+    }
+  ]
+}

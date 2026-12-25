@@ -1,0 +1,365 @@
+{
+  "backdrop-budget": [
+    {
+      "file": "backdrop-budget-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-categories": [
+    {
+      "file": "backdrop-categories-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-dues": [
+    {
+      "file": "backdrop-dues-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-home": [
+    {
+      "file": "backdrop-home-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-reports": [
+    {
+      "file": "backdrop-reports-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-settings": [
+    {
+      "file": "backdrop-settings-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-shopping": [
+    {
+      "file": "backdrop-shopping-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-transactions": [
+    {
+      "file": "backdrop-transactions-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "backdrop-wallets": [
+    {
+      "file": "backdrop-wallets-0.svg",
+      "className": "",
+      "origin": ""
+    }
+  ],
+  "budget": [
+    {
+      "file": "budget-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "budget-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "budget-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "budget-3.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "budget-4.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:92.8% 61.2%"
+    }
+  ],
+  "categories": [
+    {
+      "file": "categories-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "categories-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "categories-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "categories-3.svg",
+      "className": "sc-l sc-beam",
+      "origin": ""
+    },
+    {
+      "file": "categories-4.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "categories-5.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:93.2% 79.5%"
+    }
+  ],
+  "dues": [
+    {
+      "file": "dues-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "dues-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "dues-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "dues-3.svg",
+      "className": "sc-l sc-sway",
+      "origin": "transform-origin:82.8% 37.4%"
+    },
+    {
+      "file": "dues-4.svg",
+      "className": "sc-l sc-steam",
+      "origin": ""
+    },
+    {
+      "file": "dues-5.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "dues-6.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:63.1% 78.9%"
+    }
+  ],
+  "munshi": [
+    {
+      "file": "munshi-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "munshi-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "munshi-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "munshi-3.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "munshi-4.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:90.0% 61.2%"
+    }
+  ],
+  "reports": [
+    {
+      "file": "reports-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "reports-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "reports-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "reports-3.svg",
+      "className": "sc-l sc-sun",
+      "origin": ""
+    },
+    {
+      "file": "reports-4.svg",
+      "className": "sc-l sc-bead",
+      "origin": ""
+    },
+    {
+      "file": "reports-5.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "reports-6.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:66.1% 66.2%"
+    }
+  ],
+  "settings": [
+    {
+      "file": "settings-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "settings-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "settings-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "settings-3.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "settings-4.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:80.8% 28.4%"
+    }
+  ],
+  "shopping": [
+    {
+      "file": "shopping-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "shopping-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "shopping-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "shopping-3.svg",
+      "className": "sc-l sc-rays",
+      "origin": ""
+    },
+    {
+      "file": "shopping-4.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "shopping-5.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:93.8% 84.5%"
+    }
+  ],
+  "sidebar": [
+    {
+      "file": "sidebar-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "sidebar-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "sidebar-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "sidebar-3.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:89.7% 69.9%"
+    }
+  ],
+  "transactions": [
+    {
+      "file": "transactions-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "transactions-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "transactions-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "transactions-3.svg",
+      "className": "sc-l sc-sun",
+      "origin": ""
+    },
+    {
+      "file": "transactions-4.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "transactions-5.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:62.8% 75.2%"
+    }
+  ],
+  "wallets": [
+    {
+      "file": "wallets-0.svg",
+      "className": "sc-l sc-bg",
+      "origin": ""
+    },
+    {
+      "file": "wallets-1.svg",
+      "className": "sc-l sc-obj",
+      "origin": ""
+    },
+    {
+      "file": "wallets-2.svg",
+      "className": "sc-l sc-lit",
+      "origin": ""
+    },
+    {
+      "file": "wallets-3.svg",
+      "className": "sc-l sc-glint",
+      "origin": ""
+    },
+    {
+      "file": "wallets-4.svg",
+      "className": "sc-l sc-glow",
+      "origin": "transform-origin:72.5% 51.5%"
+    }
+  ]
+}

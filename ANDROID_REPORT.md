@@ -27,6 +27,41 @@ Models and original drawings are prepared reproducibly with `node tools/prepare-
 
 The full original web tests are **not** all ported yet. The 27 test methods are an initial port, not 169-test parity. Remaining assistant, backup edge-case and environment ports must be tracked explicitly.
 
+## Stage 2 Native Alpha
+
+- `:app:assembleDebug` and `:app:assembleDebugAndroidTest` **build successfully** using Kotlin 2.1.20, Compose, AGP 8.9.2, SDK 35, min SDK 26 and JDK 17.
+- Installable APK: `android/app/build/outputs/apk/debug/app-debug.apk` (about 100 MB, includes offline ONNX and four native ABIs). This is a development-signed alpha, not a production release or parity sign-off.
+- Nine native pages, sidebar, masthead, dock, contextual new action, entry/edit/quantity/part-payment, payment/history/cancellation, transfers, wallets, categories/icons/colors/archive, shopping edit/convert, monthly/category budgets, reports and settings have implementations. SAF JSON/CSV preview/merge/replace/export, calendar handoff, native share, typed reset and private recovery copies are implemented.
+- App is Kotlin + Compose. No WebView, JS engine, React Native or Capacitor is used by the APK. `aapt dump permissions` shows **no INTERNET permission**. Android backup is disabled to avoid silent cloud copies.
+- Root `src/` and `public/` inside this Git repository remain the canonical unchanged web reference. Preview scaffolding outside this Git checkout is not part of the Android branch.
+- App-private `AtomicFile` primary/mirror; seven daily and three pre-destructive-operation copies. Draft fields survive sheet dismissal and process recreation via separate private preferences. A corrupt ledger cannot be silently overwritten by an empty one.
+- No success/reset/clear on a failed ledger write. Assistant voucher IDs are durable idempotency keys for entries, payments, transfers and shopping additions.
+- Native-exported JSON and CSV were accepted by the **unchanged web parsers** with zero errors. Web-exported JSON and CSV reproduce native balances and month totals. Evidence: `docs/android/native-to-web-verification.json`, `ModelContractTest`.
+- Original SVG scene objects/individual layers, icon paths, model assets and converted original font outlines are bundled. AndroidSVG renders the retained path layers onto Compose Canvas; no embedded browser is involved.
+
+### Current Tests
+
+**287 JVM tests passed, 0 failed/skipped**: 27 initial core tests, 3 model/interchange contracts, 250 corpus cases, 7 v3/safety regression groups. The money differential loop separately checks 265 inputs; tokenizer IDs/normalization match nine web fixtures.
+
+Corpus: **250/250 (100%) on this curated regression set**, comprising 124 Bangla, 86 Banglish and 40 misspelling cases. This is **not a blind benchmark, not all-language accuracy, and not ONNX-only accuracy**. It includes generated item/amount variations. Assertions cover labelled draft type, exact money, income/expense direction, unpaid amount and no-mutation safety. Per-group counts: `docs/android/munshi-evaluation.json`.
+
+Native fixes covered by tests: আড়াইশ/দেড়শ, conservative negative-sentence handling, foreign-currency refusal instead of silently treating dollars as taka, receiving vs giving, generic debt category fallback, todo-edit, insight routing, Banglish agents/follow-ups, waiting voucher revision, built-in display names. Foreign currency is not converted: schema 1 is BDT-only and no live rates are invented.
+
+### Runtime Verification Still Open
+
+- Local JVM and APK builds are verified. **Installing/running the APK, actual Android ONNX inference, instrumented UI checks and screen comparisons are not yet verified at this checkpoint.** Instrumentation explicitly exercises a real ONNX session; a packaged model or successful tokenizer test alone does not prove inference.
+- This sandbox has no `/dev/kvm`. A software emulator was attempted; after resolving missing host libraries it reports insufficient available RAM. GitHub Actions uses a KVM-backed emulator instead.
+- Source-generated artwork geometry is retained, but AndroidSVG does not reproduce all browser SVG turbulence/filter/mask effects. Native sky is an initial layered port, **not yet an exact port** of all SunCalc/pigment/contrast/lunar equations or screenshot-matched painting.
+- The animated brand sequence, material microtextures, all original per-page motions, every empty-state illustration, report top-six aggregation and all wording/layout details are **not exact parity yet**.
+- The assistant covers many actions, but not every original chat/knowledge/multi-command/learned-phrasing behavior. Do not treat the 250-case suite as complete web-assistant parity.
+- Seven v3 baseline test failures are not seven independent missing features: the obsolete `.webp` assertion conflicts with the actual layered SVG source. Native tests check bundled source layers rather than introducing replacement raster art. Full environment-test and full original test ports remain open.
+
+### CI And Signing
+
+`.github/workflows/android-native.yml` builds/debug-signs installable APKs, compiles instrumentation, checks no INTERNET permission and packaged model, runs core/corpus tests, uploads APK/evidence, and runs offline UI plus actual ONNX inference on an API-30 emulator. Workflow execution status must be checked separately before claiming CI or emulator success.
+
+Persistent release signing is opt-in via four GitHub Secrets. See **`android/SIGNING.md`** for Bengali step-by-step instructions. No persistent key has been created or added on the user's behalf. Release signing remains unverified until the user configures Secrets and successfully runs the release job.
+
 ## Next Work
 
 1. Pure JVM Kotlin core with exact integer money, schema-1 JSON/CSV, accounting and test fixtures exported from unchanged web code.
