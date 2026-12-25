@@ -1,0 +1,110 @@
+[
+  {
+    "text": "আজ বাজারে ৫০০ টাকা খরচ",
+    "normalized": "আজ বাজারে ৫০০ টাকা খরচ",
+    "ids": [
+      2,
+      997,
+      3443,
+      5912,
+      1304,
+      3354,
+      3
+    ]
+  },
+  {
+    "text": "রিকশা ভাড়া ৬০ টাকা",
+    "normalized": "রিকশা ভাড়া ৬০ টাকা",
+    "ids": [
+      2,
+      6841,
+      3842,
+      4947,
+      1304,
+      3
+    ]
+  },
+  {
+    "text": "বেতন পেলাম ৩৫০০০ টাকা",
+    "normalized": "বেতন পেলাম ৩৫০০০ টাকা",
+    "ids": [
+      2,
+      5079,
+      4133,
+      21634,
+      1776,
+      1304,
+      3
+    ]
+  },
+  {
+    "text": "আড়াইশ টাকা দিলাম",
+    "normalized": "আড়াইশ টাকা দিলাম",
+    "ids": [
+      2,
+      6486,
+      452,
+      1304,
+      2993,
+      3
+    ]
+  },
+  {
+    "text": "না, ৫৫০ হবে",
+    "normalized": "না, ৫৫০ হবে",
+    "ids": [
+      2,
+      795,
+      16,
+      7020,
+      489,
+      918,
+      3
+    ]
+  },
+  {
+    "text": "[CLS] চাল 2 kg [SEP]",
+    "normalized": "[CLS] চাল 2 kg [SEP]",
+    "ids": [
+      2,
+      2,
+      1328,
+      22,
+      79,
+      449,
+      3,
+      3
+    ]
+  },
+  {
+    "text": "“পরীক্ষা”",
+    "normalized": "\"পরীক্ষা\"",
+    "ids": [
+      2,
+      6,
+      2565,
+      6,
+      3
+    ]
+  },
+  {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ids": [
+      2,
+      1,
+      3
+    ]
+  },
+  {
+    "text": "হ্যালো\nমুনশি",
+    "normalized": "হ্যালো মুনশি",
+    "ids": [
+      2,
+      7665,
+      6033,
+      1696,
+      3
+    ]
+  }
+]

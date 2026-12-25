@@ -1,0 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { buildSync } from 'esbuild';
+const out = 'android/core/src/test/resources';
+fs.mkdirSync(out, { recursive: true });
+const script = `
+import fs from 'node:fs';
+import {parseTaka} from './src/lib/money';
+import {emptyLedger} from './src/lib/defaults';
+import {makeBackup} from './src/lib/backup';
+import {transactionsCsv} from './src/lib/csv';
+import {derive,monthSummary,largestRemainder} from './src/lib/accounting';
+import {makeTokenizer} from './src/lib/big-tokenizer';
+const out=${JSON.stringify(out)};
+const inputs=['','abc','-5','1e5','1.234','১২৩abc','99999999999999999999','১,২৫০.৫০','0.1','19.99','৳ 500','1.15','8.2','4.35','1.005'];
+for(let i=0;i<250;i++){const w=(i*7919)%1000000;inputs.push(w+'.'+String((i*31)%100).padStart(2,'0'));}
+fs.writeFileSync(out+'/web-money.json',JSON.stringify(inputs.map(input=>({input,poisha:parseTaka(input)})),null,2));
+const l=emptyLedger();l.wallets.forEach((w,i)=>{w.id='wallet-'+i;w.createdAt=w.updatedAt=1;});l.categories.forEach((c,i)=>{c.id='category-'+i;c.createdAt=c.updatedAt=1;});l.updatedAt=1;
+const e=l.categories.find(c=>c.kind==='expense'),inc=l.categories.find(c=>c.kind==='income');
+const tx=(id,kind,amount,categoryId)=>({id,kind,title:id,amount,categoryId,date:'2025-03-10',createdAt:1,updatedAt:1,dueDirection:kind==='expense'?'payable':'receivable'});
+l.transactions=[tx('চাল','expense',125005,e.id),tx('বেতন','income',3500000,inc.id)];
+l.payments=[{id:'pay-1',txId:'চাল',walletId:l.wallets[0].id,amount:60000,date:'2025-03-10',createdAt:1},{id:'pay-2',txId:'বেতন',walletId:l.wallets[1].id,amount:2000000,date:'2025-03-10',createdAt:1}];
+fs.writeFileSync(out+'/web-backup.json',JSON.stringify(makeBackup(l),null,2));fs.writeFileSync(out+'/web-transactions.csv',transactionsCsv(l,derive(l)));
+fs.writeFileSync(out+'/web-accounting.json',JSON.stringify({month:monthSummary(derive(l),'2025-03'),balances:Object.fromEntries(derive(l).balances),shares:largestRemainder([1,1,1])},null,2));
+const vocab=JSON.parse(fs.readFileSync('public/model/vocab.json','utf8')),tok=makeTokenizer(vocab);
+const texts=['আজ বাজারে ৫০০ টাকা খরচ','রিকশা ভাড়া ৬০ টাকা','বেতন পেলাম ৩৫০০০ টাকা','আড়াইশ টাকা দিলাম','না, ৫৫০ হবে','[CLS] চাল 2 kg [SEP]','“পরীক্ষা”','a'.repeat(101),'হ্যালো\\nমুনশি'];
+fs.writeFileSync(out+'/web-tokenizer.json',JSON.stringify(texts.map(text=>({text,normalized:tok.normalize(text),ids:tok.encode(text)})),null,2));
+`;
+buildSync({ stdin: { contents: script, resolveDir: process.cwd(), sourcefile: 'web-contract.ts', loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', outfile: '/tmp/hishab-web-contract.mjs', alias: { '@': path.resolve('src') } });
+await import('file:///tmp/hishab-web-contract.mjs?at=' + Date.now());
+console.log('Exported unchanged web money, accounting, JSON, CSV and tokenizer contracts.');

@@ -1,0 +1,22 @@
+{
+  "month": {
+    "monthKey": "2025-03",
+    "expenseTotal": 125005,
+    "expensePaid": 60000,
+    "expenseUnpaid": 65005,
+    "incomeTotal": 3500000,
+    "incomeReceived": 2000000,
+    "incomeUnreceived": 1500000,
+    "count": 2
+  },
+  "balances": {
+    "wallet-0": -60000,
+    "wallet-1": 2000000,
+    "wallet-2": 0
+  },
+  "shares": [
+    34,
+    33,
+    33
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "app": "hishab",
+  "schema": 1,
+  "exportedAt": "2026-12-25T01:01:58.333Z",
+  "ledger": {
+    "schema": 1,
+    "wallets": [
+      {
+        "id": "wallet-0",
+        "name": "নগদ টাকা",
+        "type": "cash",
+        "openingPoisha": 0,
+        "color": "#145443",
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "wallet-1",
+        "name": "বিকাশ",
+        "type": "bkash",
+        "openingPoisha": 0,
+        "color": "#A83E3E",
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "wallet-2",
+        "name": "ব্যাংক হিসাব",
+        "type": "bank",
+        "openingPoisha": 0,
+        "color": "#2F628A",
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      }
+    ],
+    "categories": [
+      {
+        "id": "category-0",
+        "name": "বেতন",
+        "kind": "income",
+        "icon": "bank",
+        "color": "#145443",
+        "sortOrder": 0,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-1",
+        "name": "ব্যবসা ও ফ্রিল্যান্স",
+        "kind": "income",
+        "icon": "briefcase",
+        "color": "#2F628A",
+        "sortOrder": 1,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-2",
+        "name": "উপহার ও অন্যান্য আয়",
+        "kind": "income",
+        "icon": "gift",
+        "color": "#C99B48",
+        "sortOrder": 2,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-3",
+        "name": "বাজার সদাই",
+        "kind": "expense",
+        "icon": "basket",
+        "color": "#B5651D",
+        "sortOrder": 3,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-4",
+        "name": "মাছ ও মাংস",
+        "kind": "expense",
+        "icon": "utensils",
+        "color": "#A83E3E",
+        "sortOrder": 4,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-5",
+        "name": "যাতায়াত ও ভাড়া",
+        "kind": "expense",
+        "icon": "bus",
+        "color": "#4A6FA5",
+        "sortOrder": 5,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-6",
+        "name": "মাসিক বিল",
+        "kind": "expense",
+        "icon": "bolt",
+        "color": "#C99B48",
+        "sortOrder": 6,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-7",
+        "name": "মোবাইল ও ইন্টারনেট",
+        "kind": "expense",
+        "icon": "phone",
+        "color": "#6B5B95",
+        "sortOrder": 7,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-8",
+        "name": "স্বাস্থ্য",
+        "kind": "expense",
+        "icon": "heart",
+        "color": "#C0584A",
+        "sortOrder": 8,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-9",
+        "name": "শিক্ষা",
+        "kind": "expense",
+        "icon": "book",
+        "color": "#3D7A5F",
+        "sortOrder": 9,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-10",
+        "name": "পোশাক",
+        "kind": "expense",
+        "icon": "shirt",
+        "color": "#8A4F7D",
+        "sortOrder": 10,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-11",
+        "name": "বিনোদন",
+        "kind": "expense",
+        "icon": "tv",
+        "color": "#37474F",
+        "sortOrder": 11,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-12",
+        "name": "দোকান বাকি",
+        "kind": "expense",
+        "icon": "receipt",
+        "color": "#A83E3E",
+        "sortOrder": 12,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "category-13",
+        "name": "অন্যান্য",
+        "kind": "expense",
+        "icon": "tag",
+        "color": "#5B6B3A",
+        "sortOrder": 13,
+        "archived": false,
+        "createdAt": 1,
+        "updatedAt": 1
+      }
+    ],
+    "transactions": [
+      {
+        "id": "চাল",
+        "kind": "expense",
+        "title": "চাল",
+        "amount": 125005,
+        "categoryId": "category-3",
+        "date": "2025-03-10",
+        "createdAt": 1,
+        "updatedAt": 1,
+        "dueDirection": "payable"
+      },
+      {
+        "id": "বেতন",
+        "kind": "income",
+        "title": "বেতন",
+        "amount": 3500000,
+        "categoryId": "category-0",
+        "date": "2025-03-10",
+        "createdAt": 1,
+        "updatedAt": 1,
+        "dueDirection": "receivable"
+      }
+    ],
+    "payments": [
+      {
+        "id": "pay-1",
+        "txId": "চাল",
+        "walletId": "wallet-0",
+        "amount": 60000,
+        "date": "2025-03-10",
+        "createdAt": 1
+      },
+      {
+        "id": "pay-2",
+        "txId": "বেতন",
+        "walletId": "wallet-1",
+        "amount": 2000000,
+        "date": "2025-03-10",
+        "createdAt": 1
+      }
+    ],
+    "transfers": [],
+    "todos": [],
+    "budgets": [],
+    "categoryBudgets": [],
+    "updatedAt": 1
+  }
+}
