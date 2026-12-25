@@ -1,0 +1,639 @@
+package app.hishab
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.hishab.core.*
+
+private fun money(v: Long) = Money.format(v)
+private fun num(v: Int) = Money.formatNumber(v.toLong())
+
+@Composable
+fun MonthSwitcher(app: AppState) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        IconBtn("chevron-left", tb("আগের মাস", "Previous month")) { app.month = Dates.shiftMonth(app.month, -1) }
+        T(Dates.monthLabel(app.month), 16.sp, bold = true, modifier = Modifier.clickable { app.month = Dates.currentMonthKey() })
+        IconBtn("chevron-right", tb("পরের মাস", "Next month")) { app.month = Dates.shiftMonth(app.month, 1) }
+    }
+}
+
+@Composable
+private fun PageHeader(title: String, subtitle: String, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { T(title, 30.sp, font = displayFont); T(subtitle, 13.5.sp, pal.muted) }
+        action?.invoke()
+    }
+}
+
+@Composable
+private fun TxRow(app: AppState, t: Tx, showDate: Boolean = true) {
+    val cat = app.derived.catById[t.categoryId]
+    val income = t.kind == "income"
+    val remaining = app.derived.remainingOf(t)
+    Row(Modifier.fillMaxWidth().clickable { app.sheet = Sheet.Entry(txId = t.id) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Dab(cat?.icon ?: "tag", hex(cat?.color ?: "#5B6B3A"), 42.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            T(t.title, 15.sp, bold = true, lines = 1)
+            T(listOfNotNull(I18n.tn(cat?.name), t.party, if (showDate) Dates.relative(t.date) else null).joinToString(" · "), 12.5.sp, pal.muted, lines = 1)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Num((if (income) "+" else "−") + money(t.amount), 16.sp, if (income) pal.leaf else pal.ink)
+            if (remaining > 0 && t.dueDirection != null) T(tb("বাকি ${money(remaining)}", "${money(remaining)} due"), 12.sp, pal.rose)
+        }
+        IconBtn("trash", tr("মুছুন"), pal.muted) { app.deleteTransaction(t.id) }
+    }
+}
+
+/* ---------------- home ---------------- */
+
+@Composable
+fun HomePage(app: AppState) {
+    val d = app.derived
+    val l = app.ledger
+    val wallets = l.wallets.filter { !it.archived }
+    val balance = Accounting.totalBalance(l, d)
+    val s = Accounting.monthSummary(d, app.month)
+    val today = Dates.today()
+
+    // the money in hand lives in a leather wallet
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF5A3720)).padding(20.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            T(tb("হাতে আছে", "In hand"), 13.5.sp, Color(0xFFF6E7CF), true, Modifier.weight(1f))
+            T(tb("${num(wallets.size)}টি ওয়ালেট · বাকি ধরা নেই", "${num(wallets.size)} wallets · dues not counted"), 11.5.sp, Color(0xCCF6E7CF))
+        }
+        Num(money(balance), 44.sp, if (balance < 0) Color(0xFFFFC2B5) else Color(0xFFFFF4DE))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            wallets.forEach { w ->
+                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x33000000)).clickable { app.open("wallets") }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    T(I18n.tn(w.name), 12.sp, Color(0xD9F6E7CF), lines = 1)
+                    Num(money(d.balances[w.id] ?: 0), 15.sp, Color(0xFFFFF4DE))
+                }
+            }
+        }
+    }
+
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @Composable
+        fun quick(icon: String, label: String, color: Color, run: () -> Unit) =
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(pal.solid).border(1.dp, pal.line, RoundedCornerShape(20.dp))
+                .clickable(onClick = run).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Dab(icon, color, 40.dp); T(label, 12.5.sp, bold = true)
+            }
+        quick("arrow-down-left", tb("আয়", "Income"), pal.leaf) { app.sheet = Sheet.Entry(kind = "income") }
+        quick("dues", tb("বাকি", "Due"), pal.rose) { app.sheet = Sheet.Entry(direction = "payable") }
+        quick("swap", tb("স্থানান্তর", "Transfer"), pal.blue) { app.sheet = Sheet.Transfer }
+        quick("basket", tb("ফর্দে যোগ", "To list"), pal.gold) { app.sheet = Sheet.TodoForm() }
+    }
+
+    if (wallets.all { it.openingPoisha == 0L } && d.active.isNotEmpty()) Card(Modifier.padding(top = 16.dp), { app.open("wallets") }, pal.goldSoft) {
+        T(tb("ওয়ালেটে এখন কত টাকা আছে?", "How much is in your wallets now?"), 15.5.sp, pal.goldInk, true)
+        T(tb("শুরুর ব্যালেন্সটা লিখে দিলে “হাতে আছে” ঠিক দেখাবে।", "Enter the opening balances so “In hand” shows the true amount."), 14.sp, pal.goldInk)
+    }
+    if (Backup.due(l, app.lastBackupAt)) {
+        val age = Backup.ageDays(app.lastBackupAt)
+        Card(Modifier.padding(top = 12.dp)) {
+            T(tb("হিসাবের একটা কপি তুলে রাখুন", "Put a copy of your books away"), 15.5.sp, bold = true)
+            T((if (age == null) tb("সব হিসাব শুধু এই ডিভাইসে আছে, এখনো কোনো ব্যাকআপ ফাইল নেওয়া হয়নি।", "Everything is only on this device, and no backup file has been taken yet.")
+            else tb("সব হিসাব শুধু এই ডিভাইসে আছে — শেষ ব্যাকআপ ${Money.formatNumber(age)} দিন আগে।", "Everything is only on this device — the last backup was ${Money.formatNumber(age)} days ago.")), 13.5.sp, pal.muted)
+            Spacer(Modifier.height(8.dp))
+            Btn(tb("ব্যাকআপ ফাইল নিন", "Save a backup file"), icon = "download", style = "soft") { app.open("settings") }
+        }
+    }
+
+    SectionTitle(tb("মাসের আয়-ব্যয়", "Month"), "coins")
+    MonthSwitcher(app)
+    Card {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                T(tb("আয়", "Income"), 13.sp, pal.muted, true)
+                Num(money(s.incomeTotal), 24.sp, pal.leaf)
+                T(if (s.incomeTotal == 0L) tb("এখনো লেখা হয়নি", "Nothing yet") else if (s.incomeUnreceived > 0) tb("পাওয়া বাকি ${money(s.incomeUnreceived)}", "${money(s.incomeUnreceived)} still to come") else tb("পুরোটাই হাতে এসেছে", "All received"), 12.5.sp, pal.muted)
+            }
+            Column(Modifier.weight(1f)) {
+                T(tb("খরচ", "Spent") + " " + tb("(বাকিসহ)", "(incl. dues)"), 13.sp, pal.muted, true)
+                Num(money(s.expenseTotal), 24.sp, pal.rose)
+                T(if (s.expenseTotal == 0L) tb("এখনো লেখা হয়নি", "Nothing yet") else if (s.expenseUnpaid > 0) tb("দেওয়া বাকি ${money(s.expenseUnpaid)}", "${money(s.expenseUnpaid)} unpaid") else tb("পুরোটাই পরিশোধিত", "All paid"), 12.5.sp, pal.muted)
+            }
+        }
+        if (s.incomeTotal + s.expenseTotal > 0) {
+            val net = s.incomeTotal - s.expenseTotal
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                T(tb("${num(s.count)}টি লেনদেন", "${num(s.count)} entries"), 13.sp, pal.muted, modifier = Modifier.weight(1f))
+                T((if (net >= 0) tb("উদ্বৃত্ত", "Surplus") else tb("ঘাটতি", "Shortfall")) + " " + money(Math.abs(net)), 13.sp, bold = true)
+            }
+        }
+    }
+    val week = Accounting.dailyExpenses(d, today, 7)
+    Card(Modifier.padding(top = 12.dp)) {
+        T(tb("গত ৭ দিনের খরচ", "Spending, last 7 days"), 13.sp, pal.muted, true)
+        Num(money(week.sumOf { it.second }), 20.sp)
+        WeekBars(week, today)
+    }
+
+    val items = Accounting.dueItems(d)
+    val open = Accounting.openDueTotals(items)
+    val limit = l.budgets.find { it.monthKey == app.month }?.limit ?: 0
+    if (open.payable + open.receivable > 0 || limit > 0 || d.active.isNotEmpty()) {
+        SectionTitle(tb("দেনা-পাওনা ও বাজেট", "Dues & budget"), "dues")
+        if (open.payable + open.receivable > 0) Card(onClick = { app.open("dues") }) {
+            Row {
+                Column(Modifier.weight(1f)) { T(tb("আমি দেব", "I owe"), 13.sp, pal.muted); Num(money(open.payable), 20.sp, pal.rose) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { T(tb("আমি পাব", "I'm owed"), 13.sp, pal.muted); Num(money(open.receivable), 20.sp, pal.leaf) }
+            }
+            val overdue = items.count { i -> i.remaining > 0 && i.tx.dueDate?.let { it < today } == true }
+            T(if (overdue > 0) tb("${num(overdue)}টির তারিখ পেরিয়ে গেছে", "${num(overdue)} past their date") else tb("${num(open.payableCount + open.receivableCount)}টি খোলা বাকি", "${num(open.payableCount + open.receivableCount)} open"), 13.sp, if (overdue > 0) pal.rose else pal.muted)
+        }
+        val b = Accounting.budgetState(limit, s.expenseTotal)
+        Card(Modifier.padding(top = 10.dp), { app.open("budget") }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (limit > 0) Ring(b.percent, toneColor(b.warning), 58.dp) else Dab("target", pal.gold)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    if (limit > 0) {
+                        T(tb("মাসের বাজেট", "Monthly budget") + " " + money(limit), 15.sp, bold = true)
+                        T(when (b.warning) {
+                            "full" -> tb("সীমা ছাড়িয়েছে ${money(-b.remaining)}", "Over by ${money(-b.remaining)}")
+                            "eighty" -> tb("সাবধান — আর ${money(b.remaining)} বাকি", "Careful — ${money(b.remaining)} left")
+                            else -> tb("আরও ${money(b.remaining)} খরচ করা যাবে", "${money(b.remaining)} left to spend")
+                        }, 13.sp, pal.muted)
+                    } else {
+                        T(tb("এ মাসের বাজেট ঠিক করুন", "Set a budget for this month"), 15.sp, bold = true)
+                        T(tb("৮০% ছুঁলে আগেই জানিয়ে দেব", "You'll be told when 80% is gone"), 13.sp, pal.muted)
+                    }
+                }
+            }
+        }
+    }
+
+    val frequent = d.active.filter { it.kind == "expense" }.groupBy { it.title }.values.filter { it.size >= 2 }
+        .sortedByDescending { it.size }.take(4).map { g -> g.maxBy { it.createdAt } }
+    if (frequent.isNotEmpty()) {
+        SectionTitle(tb("আবার লিখুন", "Write again"), "refresh")
+        Flow {
+            frequent.forEach { t ->
+                Chip("${t.title} · " + tb("গতবার ${money(t.amount)}", "Last ${money(t.amount)}"), false, icon = d.catById[t.categoryId]?.icon ?: "tag") {
+                    app.sheet = Sheet.Entry(kind = "expense", title = t.title, amount = t.amount, categoryId = t.categoryId)
+                }
+            }
+        }
+    }
+
+    SectionTitle(tb("সাম্প্রতিক লেনদেন", "Recent entries"), "clock")
+    val recent = d.active.filter { Dates.monthKeyOf(it.date) == app.month }.sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.createdAt }).take(6)
+    if (d.active.isEmpty()) {
+        Empty("wallet", tb("প্রথম হিসাবটা লিখে ফেলুন", "Write your first entry"), tb("নিচের ＋ চেপে প্রথম খরচ বা আয় লিখুন, অথবা মুনশিকে বলুন — “আজ বাজারে ৫০০ টাকা খরচ”। কোনো নমুনা ডেটা নেই; হিসাব পুরোপুরি আপনার।", "Tap ＋ below to write your first expense or income, or tell Munshi. There is no sample data; the books are entirely yours."))
+        listOf("device" to tb("সব হিসাব শুধু এই ডিভাইসে থাকে — কোনো অ্যাকাউন্ট, সার্ভার বা ইন্টারনেট লাগে না।", "Everything stays only on this device — no account, no server, no internet needed."),
+            "dues" to tb("বাকিতে কেনা বা ধার দেওয়া লিখলে কার কত বাকি, কবে শেষ দিন — অ্যাপই মনে রাখবে।", "Write what you buy on credit or lend, and the app remembers who owes what, and by when."),
+            "download" to tb("মাঝেমধ্যে সেটিংস থেকে ব্যাকআপ ফাইল নামিয়ে রাখুন; ফোন বদলালে ওটাই সব ফিরিয়ে আনে।", "Now and then save a backup file from Settings; it is what brings everything back on a new phone.")).forEach { (i, text) ->
+            Row(Modifier.padding(vertical = 5.dp)) { Icon(i, 18.dp, pal.primary); Spacer(Modifier.width(10.dp)); T(text, 13.5.sp, pal.muted) }
+        }
+    } else if (recent.isEmpty()) Empty("wallet", tb("এ মাসে এখনো কিছু লেখা হয়নি", "Nothing written this month yet"), tb("উপরের তীর দিয়ে অন্য মাসে যান, অথবা ＋ চেপে এ মাসের প্রথম হিসাবটা লিখুন।", "Use the arrows above to see another month, or tap ＋ to write this month's first entry."))
+    else Card { recent.forEach { TxRow(app, it) } }
+}
+
+@Composable
+fun toneColor(warning: String) = if (warning == "full") pal.rose else if (warning == "eighty") pal.gold else pal.primary
+
+@Composable
+private fun WeekBars(week: List<Pair<String, Long>>, today: String) {
+    val max = maxOf(week.maxOf { it.second }, 1)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+        week.forEach { (date, amount) ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                T(if (amount > 0) Money.formatCompact(amount, true).replace("৳", "") else "", 10.sp, pal.muted, lines = 1)
+                val h = if (amount > 0) maxOf(amount * 100 / max, 8) else 3
+                Box(Modifier.fillMaxWidth().height((h * 0.7).toInt().dp).clip(RoundedCornerShape(6.dp)).background(if (date == today) pal.gold else pal.primary.copy(alpha = 0.55f)))
+                T(if (date == today) tb("আজ", "Today") else Dates.weekday(Dates.parse(date)!!.dayOfWeek.value % 7), 11.sp, pal.muted, lines = 1)
+            }
+        }
+    }
+}
+
+/* ---------------- transactions ---------------- */
+
+@Composable
+fun TransactionsPage(app: AppState, exportCsv: (String?) -> Unit) {
+    var q by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("all") }
+    var scope by rememberSaveable { mutableStateOf("month") }
+    var cat by rememberSaveable { mutableStateOf("") }
+    var wallet by rememberSaveable { mutableStateOf("") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    val d = app.derived
+    val needle = q.trim().lowercase()
+    val rows = d.active.filter { scope == "all" || Dates.monthKeyOf(it.date) == app.month }
+        .filter { filter == "all" || (if (filter == "due") d.remainingOf(it) > 0 && it.dueDirection != null else it.kind == filter) }
+        .filter { cat.isEmpty() || it.categoryId == cat }
+        .filter { t -> wallet.isEmpty() || d.paymentsByTx[t.id].orEmpty().any { it.walletId == wallet } || t.walletId == wallet }
+        .filter { t -> needle.isEmpty() || listOf(t.title, t.party, t.note, d.catById[t.categoryId]?.name).any { it?.lowercase()?.contains(needle) == true } }
+        .sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.createdAt })
+
+    PageHeader(tr("লেনদেন"), tr("{0}টি এন্ট্রি", num(rows.size))) {
+        IconBtn("download", if (scope == "month") tr("এ মাসের লেনদেন CSV ফাইলে নামান") else tr("সব লেনদেন CSV ফাইলে নামান")) { exportCsv(if (scope == "month") app.month else null) }
+    }
+    if (scope == "month") MonthSwitcher(app)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Field("", q, { q = it }, tr("শিরোনাম, দোকান, নোট খুঁজুন")) }
+        IconBtn("filter", tb("ছাঁকনি", "Filters")) { showFilters = !showFilters }
+    }
+    Spacer(Modifier.height(10.dp))
+    Segmented(listOf("all" to tr("সব"), "expense" to tr("খরচ"), "income" to tr("আয়"), "due" to tr("বাকি")), filter) { filter = it }
+    if (showFilters) {
+        Spacer(Modifier.height(10.dp))
+        Flow {
+            Chip(tr("সব ক্যাটাগরি"), cat.isEmpty()) { cat = "" }
+            app.ledger.categories.forEach { c -> Chip(I18n.tn(c.name), cat == c.id) { cat = c.id } }
+        }
+        Spacer(Modifier.height(8.dp))
+        Flow {
+            Chip(tr("সব ওয়ালেট"), wallet.isEmpty()) { wallet = "" }
+            app.ledger.wallets.forEach { w -> Chip(I18n.tn(w.name), wallet == w.id) { wallet = w.id } }
+        }
+        Spacer(Modifier.height(8.dp))
+        Btn(if (scope == "month") tr("সব মাসের লেনদেন দেখুন") else tr("শুধু নির্বাচিত মাস দেখুন"), style = "soft") { scope = if (scope == "month") "all" else "month" }
+    }
+    if (rows.isNotEmpty()) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        T(tr("খরচ") + " " + money(rows.filter { it.kind == "expense" }.sumOf { it.amount }), 13.sp, pal.rose, true)
+        T(tr("আয়") + " " + money(rows.filter { it.kind == "income" }.sumOf { it.amount }), 13.sp, pal.leaf, true)
+    }
+    val filtering = q.isNotEmpty() || cat.isNotEmpty() || wallet.isNotEmpty() || filter != "all"
+    if (rows.isEmpty()) {
+        Empty(if (filtering) "search" else "book",
+            if (filtering) tr("কিছু পাওয়া যায়নি") else if (scope == "month") tr("এ মাসের পাতা সাদা") else tr("খাতায় এখনো কিছু লেখা নেই"),
+            if (filtering) tr("অন্য শব্দে খুঁজুন, বা ছাঁকনিগুলো সরিয়ে দেখুন।") else tr("＋ চেপে নতুন হিসাব লিখুন, অথবা মুনশিকে বলুন।"))
+        if (filtering) Btn(tr("ছাঁকনি সরান"), style = "soft") { q = ""; cat = ""; wallet = ""; filter = "all" }
+    }
+    // a phone ledger can grow large; show the newest 200 and say so
+    rows.take(200).groupBy { it.date }.forEach { (date, list) ->
+        val day = list.filter { it.kind == "expense" }.sumOf { it.amount }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp)) {
+            T("${Dates.relative(date)} · ${Dates.formatLong(date).substringBefore(",")}", 13.5.sp, bold = true, modifier = Modifier.weight(1f))
+            if (day > 0) T(tr("খরচ") + " " + money(day), 13.sp, pal.muted)
+        }
+        Card { list.forEach { TxRow(app, it, false) } }
+    }
+    if (rows.size > 200) T(tb("আরও ${num(rows.size - 200)}টি আছে — খুঁজে বা ছেঁকে দেখুন।", "${num(rows.size - 200)} more — search or filter to see them."), 13.sp, pal.muted)
+}
+
+/* ---------------- dues ---------------- */
+
+@Composable
+fun DuesPage(app: AppState) {
+    var tab by rememberSaveable { mutableStateOf("payable") }
+    var settled by rememberSaveable { mutableStateOf(false) }
+    val items = Accounting.dueItems(app.derived)
+    val totals = Accounting.openDueTotals(items)
+    val list = items.filter { tab == "all" || it.direction == tab }.filter { if (settled) it.remaining == 0L else it.remaining > 0 }
+        .sortedWith(if (settled) compareByDescending { it.tx.date } else compareBy<DueItem> { it.tx.dueDate ?: "9999-12-31" }.thenByDescending { it.tx.createdAt })
+
+    PageHeader(tr("বাকির খাতা"), tr("দেনা, পাওনা ও আংশিক পরিশোধ এক জায়গায়"))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(Modifier.weight(1f)) { T(tr("আমি দেব"), 13.sp, pal.muted); Num(money(totals.payable), 22.sp, pal.rose); T(num(totals.payableCount) + tr("টি বাকি"), 12.sp, pal.muted) }
+        Card(Modifier.weight(1f)) { T(tr("আমি পাব"), 13.sp, pal.muted); Num(money(totals.receivable), 22.sp, pal.leaf); T(num(totals.receivableCount) + tr("টি পাওনা"), 12.sp, pal.muted) }
+    }
+    Spacer(Modifier.height(12.dp))
+    Segmented(listOf("payable" to "${tr("দেনা")} ${num(totals.payableCount)}", "receivable" to "${tr("পাওনা")} ${num(totals.receivableCount)}", "all" to tr("সব")), tab) { tab = it }
+    if (list.isEmpty()) Empty(if (settled) "check" else "receipt",
+        if (settled) tr("এখনো কোনো বাকি শোধ হয়নি") else when (tab) { "receivable" -> tr("কারো কাছে পাওনা নেই"); "payable" -> tr("কোনো দেনা নেই — দারুণ!"); else -> tr("কোনো খোলা বাকি নেই") },
+        if (settled) null else tr("দোকানে বাকিতে কিনলে বা কাউকে ধার দিলে নতুন বাকি যোগ করুন।"))
+    list.forEach { i ->
+        val t = i.tx
+        val cat = app.derived.catById[t.categoryId]
+        val income = i.direction == "receivable"
+        val pct = (i.paid * 100 + t.amount / 2) / t.amount
+        Card(Modifier.padding(top = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dab(cat?.icon ?: "receipt", hex(cat?.color ?: "#A83E3E"))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    T(t.party ?: t.title, 16.sp, bold = true, lines = 1)
+                    T((if (t.party != null) "${t.title} · " else "") + tr("মূল") + " " + money(t.amount) +
+                        (if (i.paid > 0) " · ${if (income) tr("প্রাপ্ত") else tr("পরিশোধ")} ${money(i.paid)}" else ""), 12.5.sp, pal.muted)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Num(money(i.remaining), 18.sp, if (i.remaining == 0L) pal.leaf else pal.rose)
+                    T(if (i.remaining == 0L) tr("শোধ হয়েছে") else if (income) tr("পাওনা আছে") else tr("বাকি আছে"), 12.sp, pal.muted)
+                }
+            }
+            Spacer(Modifier.height(10.dp)); Bar(pct)
+            val due = t.dueDate?.takeIf { i.remaining > 0 }?.let { Dates.dueLabel(it) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                T(if (pct == 0L) tr("এখনো শোধ হয়নি") else "${Money.formatNumber(pct)}% ${if (income) tr("পাওয়া গেছে") else tr("পরিশোধিত")}", 12.5.sp, pal.muted, modifier = Modifier.weight(1f))
+                T(due?.text ?: Dates.format(t.date), 12.5.sp, if (due?.overdue == true) pal.rose else if (due?.soon == true) pal.gold else pal.muted)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn(if (i.paid > 0) tr("পরিশোধের ইতিহাস") else tr("ইতিহাস"), style = "outline") { app.sheet = Sheet.History(t.id) }
+                Spacer(Modifier.weight(1f))
+                IconBtn("edit", tb("সম্পাদনা", "Edit")) { app.sheet = Sheet.Entry(txId = t.id) }
+                if (i.remaining > 0) Btn(if (income) tr("টাকা পেলাম") else tr("পরিশোধ করুন")) { app.sheet = Sheet.Pay(t.id) }
+            }
+        }
+    }
+    val settledCount = items.count { it.remaining == 0L }
+    if (settledCount > 0) Btn(if (settled) tr("খোলা বাকিতে ফিরুন") else tr("শোধ হওয়া {0}টি দেখুন", num(settledCount)), Modifier.padding(top = 12.dp).fillMaxWidth(), if (settled) "chevron-left" else "check", "soft") { settled = !settled }
+    Card(Modifier.padding(top = 16.dp)) {
+        T(tr("তারিখ মনে রাখতে"), 14.sp, bold = true)
+        T(tr("বাকির ইতিহাসে গিয়ে “ক্যালেন্ডারে রিমাইন্ডার যোগ করুন” চাপলে আপনার ফোনের ক্যালেন্ডারে এক দিন আগে থেকে জানানো হবে। শেষ তারিখ পেরোলে এখানে লাল চিহ্ন দেখাবে।"), 13.sp, pal.muted)
+    }
+}
+
+/* ---------------- wallets ---------------- */
+
+@Composable
+fun WalletsPage(app: AppState) {
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    val l = app.ledger
+    PageHeader(tr("ওয়ালেট"), tr("যেখানে আপনার টাকা আছে"))
+    Card { T(tb("মোট", "Total"), 13.sp, pal.muted); Num(money(Accounting.totalBalance(l, app.derived)), 34.sp) }
+    l.wallets.filter { !it.archived }.forEach { w ->
+        Card(Modifier.padding(top = 10.dp), { app.sheet = Sheet.WalletForm(w.id) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dab(walletIcon(w.type), hex(w.color)); Spacer(Modifier.width(12.dp))
+                T(I18n.tn(w.name), 16.sp, bold = true, modifier = Modifier.weight(1f))
+                val b = app.derived.balances[w.id] ?: 0
+                Num(money(b), 19.sp, if (b < 0) pal.rose else pal.ink)
+            }
+        }
+    }
+    Btn(tb("স্থানান্তর", "Transfer"), Modifier.padding(top = 12.dp).fillMaxWidth(), "swap", "soft") { app.sheet = Sheet.Transfer }
+    val name = { id: String -> l.wallets.find { it.id == id }?.name?.let { I18n.tn(it) } ?: "—" }
+    val transfers = l.transfers.filter { !it.deleted }.sortedWith(compareByDescending<Transfer> { it.date }.thenByDescending { it.createdAt }).take(12)
+    if (transfers.isNotEmpty()) {
+        SectionTitle(tb("সাম্প্রতিক স্থানান্তর", "Recent transfers"), "swap")
+        Card {
+            transfers.forEach { t ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { T("${name(t.fromWalletId)} → ${name(t.toWalletId)}", 14.sp, bold = true); T(Dates.format(t.date), 12.sp, pal.muted) }
+                    Num(money(t.amount))
+                    IconBtn("trash", tr("মুছুন"), pal.muted) {
+                        app.commit(Ops.setTransferDeleted(app.ledger, t.id, true))
+                        app.show(tr("স্থানান্তর বাতিল হয়েছে"), actionLabel = tr("ফিরিয়ে আনুন")) { app.commit(Ops.setTransferDeleted(app.ledger, t.id, false)) }
+                    }
+                }
+            }
+        }
+    }
+    val archived = l.wallets.filter { it.archived }
+    if (archived.isNotEmpty()) {
+        Btn(tr("আর্কাইভ করা (") + num(archived.size) + ")", Modifier.padding(top = 12.dp), style = "outline") { showArchived = !showArchived }
+        if (showArchived) archived.forEach { w ->
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(I18n.tn(w.name), modifier = Modifier.weight(1f))
+                Btn(tb("ফিরিয়ে আনুন", "Restore"), style = "soft") { app.apply(Ops.setWalletArchived(app.ledger, w.id, false))?.let { app.show(it, true) } }
+            }
+        }
+    }
+}
+
+fun walletIcon(type: String) = when (type) { "cash" -> "banknote"; "bank" -> "bank"; "custom" -> "wallet"; else -> "phone" }
+
+/* ---------------- shopping ---------------- */
+
+@Composable
+fun ShoppingPage(app: AppState) {
+    val todos = app.ledger.todos.filter { !it.deleted }
+    val pending = todos.filter { !it.done }.sortedWith(compareBy<Todo> { listOf("high", "normal", "low").indexOf(it.priority) }.thenBy { it.createdAt })
+    PageHeader(tb("কেনার তালিকা", "Shopping list"), tb("${num(pending.size)}টি বাকি আছে", "${num(pending.size)} to buy"))
+    val estimate = pending.sumOf { it.estimate ?: 0 }
+    if (estimate > 0) Card { T(tb("আনুমানিক খরচ", "Estimated cost"), 13.sp, pal.muted); Num(money(estimate), 26.sp) }
+    if (todos.isEmpty()) Empty("basket", tb("ফর্দ ফাঁকা", "The list is empty"), tb("＋ চেপে কী কিনতে হবে লিখুন।", "Tap ＋ to write what you need to buy."))
+    (pending + todos.filter { it.done }).forEach { t ->
+        Card(Modifier.padding(top = 8.dp), { app.sheet = Sheet.TodoForm(t.id) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(if (t.done) pal.primary else Color.Transparent)
+                    .border(1.5.dp, pal.primary, RoundedCornerShape(10.dp)).clickable(onClickLabel = tb("কেনা হয়েছে", "Bought")) { app.commit(Ops.toggleTodo(app.ledger, t.id)) }, Alignment.Center) {
+                    if (t.done) Icon("check", 18.dp, pal.onPrimary, 2.6f)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    androidx.compose.material3.Text(t.title, color = if (t.done) pal.muted else pal.ink, fontFamily = Hind, fontSize = 16.sp, textDecoration = if (t.done) TextDecoration.LineThrough else null)
+                    T(listOfNotNull(t.qtyMilli?.let { Money.formatQuantity(it) + " " + (t.unit ?: "") }, t.estimate?.let { money(it) },
+                        t.dueDate?.let { Dates.format(it) }, if (t.priority == "high") tb("জরুরি", "Urgent") else null).joinToString(" · "), 12.5.sp, pal.muted)
+                }
+                if (t.convertedTxId == null) IconBtn("receipt", tb("খরচে লিখুন", "Write as expense"), pal.primary) { app.sheet = Sheet.Entry(todoId = t.id) }
+                IconBtn("trash", tr("মুছুন"), pal.muted) {
+                    app.commit(Ops.setTodoDeleted(app.ledger, t.id, true))
+                    app.show(tr("তালিকা থেকে সরানো হয়েছে"), actionLabel = tr("ফিরিয়ে আনুন")) { app.commit(Ops.setTodoDeleted(app.ledger, t.id, false)) }
+                }
+            }
+        }
+    }
+}
+
+/* ---------------- budget ---------------- */
+
+@Composable
+fun BudgetPage(app: AppState) {
+    val l = app.ledger
+    val month = app.month
+    val s = Accounting.monthSummary(app.derived, month)
+    val spend = Accounting.categorySpend(app.derived, month).associate { it.categoryId to it.amount }
+    val limit = l.budgets.find { it.monthKey == month }?.limit ?: 0
+    val prev = l.budgets.find { it.monthKey == Dates.shiftMonth(month, -1) }?.limit ?: 0
+    val st = Accounting.budgetState(limit, s.expenseTotal)
+    fun catLimit(id: String) = l.categoryBudgets.find { it.monthKey == month && it.categoryId == id }?.limit ?: 0
+    val cats = l.categories.filter { it.kind == "expense" && (!it.archived || it.id in spend) }
+
+    PageHeader(tr("বাজেট"), tr("সীমা ছুঁলে জানাবে, আটকাবে না"))
+    MonthSwitcher(app)
+    Card {
+        if (limit > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ring(st.percent, toneColor(st.warning), 92.dp); Spacer(Modifier.width(16.dp))
+                Column { T(tr("মাসের সীমা"), 13.sp, pal.muted); Num(money(limit), 28.sp); T(tr("খরচ হয়েছে") + " " + money(st.spent) + " " + tr("(বাকিসহ)"), 13.sp, pal.muted) }
+            }
+            Spacer(Modifier.height(10.dp)); Bar(st.percent, toneColor(st.warning), 12.dp)
+            T(when (st.warning) { "full" -> tr("সীমা ছাড়িয়ে গেছে {0}", money(-st.remaining)); "eighty" -> tr("৮০% পেরিয়েছে — আর {0} বাকি", money(st.remaining)); else -> tr("এখনো {0} খরচ করা যাবে", money(st.remaining)) }, 14.sp, toneColor(st.warning), true)
+            Spacer(Modifier.height(8.dp))
+            Btn(tr("সীমা বদলান"), icon = "edit", style = "soft") { app.sheet = Sheet.BudgetForm(month) }
+        } else {
+            Dab("target", pal.gold, 60.dp)
+            T(tr("এ মাসের বাজেট নেই"), 17.sp, bold = true)
+            T(tr("মাসে মোট কত খরচ করতে চান ঠিক করুন; ক্যাটাগরি ধরেও সীমা দিতে পারবেন।"), 13.5.sp, pal.muted)
+            Spacer(Modifier.height(10.dp))
+            Btn(tr("বাজেট ঠিক করুন"), icon = "plus") { app.sheet = Sheet.BudgetForm(month) }
+            if (prev > 0) Btn(tr("গত মাসের মতো"), Modifier.padding(top = 8.dp), "copy", "outline") {
+                app.commit(Ops.copyBudget(app.ledger, Dates.shiftMonth(month, -1), month).first)
+                app.show(tr("গত মাসের বাজেট কপি হয়েছে"))
+            }
+        }
+    }
+    if (st.warning != "none") Card(Modifier.padding(top = 10.dp), color = pal.roseSoft) {
+        T(if (st.warning == "full") tr("এ মাসের বাজেট শেষ। তবু নতুন খরচ লিখতে বাধা নেই — হিসাব ঠিকই থাকবে।") else tr("বাজেটের ৮০% খরচ হয়ে গেছে। বাকি দিনগুলো একটু হিসাব করে চলুন।"), 13.5.sp)
+    }
+    SectionTitle(tr("ক্যাটাগরি ধরে সীমা"))
+    cats.filter { catLimit(it.id) > 0 }.forEach { c ->
+        val b = Accounting.budgetState(catLimit(c.id), spend[c.id] ?: 0)
+        Card(Modifier.padding(bottom = 8.dp), { app.sheet = Sheet.BudgetForm(month, c.id) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dab(c.icon, hex(c.color), 42.dp); Spacer(Modifier.width(10.dp))
+                T(I18n.tn(c.name), bold = true, modifier = Modifier.weight(1f))
+                Num("${money(b.spent)} / ${money(b.limit)}", 14.sp)
+            }
+            Spacer(Modifier.height(8.dp)); Bar(b.percent, toneColor(b.warning))
+            if (b.warning != "none") T(if (b.warning == "full") tr("সীমা ছাড়িয়েছে") else tr("৮০% পেরিয়েছে"), 12.sp, toneColor(b.warning))
+        }
+    }
+    val without = cats.filter { catLimit(it.id) == 0L }
+    if (without.isNotEmpty()) {
+        T(tr("সীমা দিন"), 13.sp, pal.muted, modifier = Modifier.padding(vertical = 6.dp))
+        Flow { without.forEach { c -> Chip(I18n.tn(c.name) + (spend[c.id]?.let { " (${money(it)})" } ?: ""), false, icon = "plus") { app.sheet = Sheet.BudgetForm(month, c.id) } } }
+    }
+}
+
+/* ---------------- reports ---------------- */
+
+@Composable
+fun ReportsPage(app: AppState, exportCsv: (String?) -> Unit) {
+    val d = app.derived
+    val month = app.month
+    val s = Accounting.monthSummary(d, month)
+    val prev = Accounting.monthSummary(d, Dates.shiftMonth(month, -1))
+    val spend = Accounting.categorySpend(d, month)
+    PageHeader(tr("রিপোর্ট"), tr("কোথায় কত গেল, এক নজরে")) { IconBtn("download", tr("এ মাসের CSV")) { exportCsv(month) } }
+    MonthSwitcher(app)
+    if (s.count == 0) { Empty("chart", tr("এ মাসে দেখানোর মতো কিছু নেই"), tr("লেনদেন যোগ করলে এখানে চার্ট ও তুলনা দেখা যাবে।")); return }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(Modifier.weight(1f)) {
+            T(tr("খরচ (বাকিসহ)"), 13.sp, pal.muted); Num(money(s.expenseTotal), 22.sp, pal.rose)
+            val diff = s.expenseTotal - prev.expenseTotal
+            if (prev.expenseTotal > 0 && diff != 0L) {
+                val pct = (Math.abs(diff) * 100 + prev.expenseTotal / 2) / prev.expenseTotal
+                T(tr("গত মাসের চেয়ে") + " ${Money.formatNumber(pct)}% " + if (diff > 0) tb("বেশি", "higher") else tb("কম", "lower"), 12.sp, pal.muted)
+            }
+        }
+        Card(Modifier.weight(1f)) {
+            T(tr("আয়"), 13.sp, pal.muted); Num(money(s.incomeTotal), 22.sp, pal.leaf)
+            val saved = s.incomeTotal - s.expenseTotal
+            T((if (saved >= 0) tr("উদ্বৃত্ত") else tr("ঘাটতি")) + " " + money(Math.abs(saved)), 12.sp, pal.muted)
+        }
+    }
+    SectionTitle(tr("ক্যাটাগরি অনুযায়ী খরচ"))
+    if (spend.isEmpty()) T(tr("এ মাসে কোনো খরচ নেই।"), color = pal.muted) else {
+        val top = spend.take(6)
+        val rest = spend.drop(6)
+        val values = top.map { it.amount } + if (rest.isNotEmpty()) listOf(rest.sumOf { it.amount }) else emptyList()
+        val colors = top.map { hex(d.catById[it.categoryId]?.color ?: "#145443") } + if (rest.isNotEmpty()) listOf(hex("#8A948E")) else emptyList()
+        val pct = Accounting.largestRemainder(values)
+        Card {
+            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                Canvas(Modifier.size(180.dp)) {
+                    val w = 30.dp.toPx()
+                    var start = -90f
+                    values.forEachIndexed { i, v ->
+                        val sweep = 360f * v / s.expenseTotal
+                        drawArc(colors[i], start, maxOf(sweep - 1.5f, 0.5f), false, androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                            androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                        start += sweep
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { T(tr("মোট খরচ"), 12.sp, pal.muted); Num(money(s.expenseTotal), 18.sp) }
+            }
+            values.indices.forEach { i ->
+                val id = top.getOrNull(i)?.categoryId
+                Row(Modifier.fillMaxWidth().clickable(enabled = id != null) { app.sheet = Sheet.Insight(id!!) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(colors[i])); Spacer(Modifier.width(8.dp))
+                    T(if (id != null) I18n.tn(d.catById[id]?.name ?: tr("অজানা")) else tr("অন্যান্য"), 14.sp, modifier = Modifier.weight(1f))
+                    Num(money(values[i]), 14.sp); Spacer(Modifier.width(8.dp)); Num(Money.formatNumber(pct[i].toLong()) + "%", 13.sp, pal.muted)
+                }
+            }
+            T(tr("ক্যাটাগরি ছুঁয়ে দেখুন কোন আইটেমে কত গেছে।"), 12.sp, pal.muted)
+        }
+    }
+    SectionTitle(tr("শেষ ৭ দিনের খরচ"))
+    val end = if (month == Dates.currentMonthKey()) Dates.today() else Dates.monthEnd(month)
+    Card { WeekBars(Accounting.dailyExpenses(d, end, 7), Dates.today()) }
+    SectionTitle(tr("বাকির অবস্থা"))
+    Card {
+        listOf(tr("পরিশোধিত খরচ") to s.expensePaid, tr("বাকি খরচ (এখনো দেওয়া হয়নি)") to s.expenseUnpaid,
+            tr("প্রাপ্ত আয়") to s.incomeReceived, tr("আয়ের বাকি (এখনো পাওয়া যায়নি)") to s.incomeUnreceived).forEach { (label, v) ->
+            Row(Modifier.padding(vertical = 5.dp)) { T(label, 14.sp, modifier = Modifier.weight(1f)); Num(money(v), 15.sp) }
+        }
+    }
+    Btn(tr("এ মাসের CSV ডাউনলোড"), Modifier.padding(top = 12.dp).fillMaxWidth(), "download", "outline") { exportCsv(month) }
+}
+
+/* ---------------- categories ---------------- */
+
+@Composable
+fun CategoriesPage(app: AppState) {
+    var kind by rememberSaveable { mutableStateOf("expense") }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    val spend = Accounting.categorySpend(app.derived, app.month, kind).associateBy { it.categoryId }
+    val list = app.ledger.categories.filter { it.kind == kind }.sortedWith(compareByDescending<Category> { spend[it.id]?.amount ?: 0 }.thenBy { it.sortOrder })
+    PageHeader(tb("ক্যাটাগরি", "Categories"), tr("আয়-খরচকে নিজের মতো সাজিয়ে নিন"))
+    Segmented(listOf("expense" to tr("খরচ"), "income" to tr("আয়")), kind) { kind = it }
+    MonthSwitcher(app)
+    val active = list.filter { !it.archived }
+    active.forEach { c ->
+        val s = spend[c.id]
+        Card(Modifier.padding(bottom = 8.dp), { if (s != null) app.sheet = Sheet.Insight(c.id) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dab(c.icon, hex(c.color)); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    T(I18n.tn(c.name), bold = true, lines = 1)
+                    T(if (s != null) tr("{0}টি লেনদেন", num(s.count)) else tr("এ মাসে কিছু নেই"), 12.sp, pal.muted)
+                }
+                if (s != null) Num(money(s.amount), 14.sp)
+                IconBtn("edit", tr("{0} সম্পাদনা", c.name)) { app.sheet = Sheet.CategoryForm(c.id, c.kind) }
+                IconBtn("close", tr("{0} আর্কাইভ", c.name), pal.muted) {
+                    app.confirm = Confirm(tr("“{0}” আর্কাইভ করবেন?", c.name), tr("পুরোনো লেনদেন ও রিপোর্ট অক্ষত থাকবে। নতুন এন্ট্রিতে এটি আর দেখা যাবে না; চাইলে ফিরিয়ে আনা যায়।"), tr("আর্কাইভ")) {
+                        app.apply(Ops.setCategoryArchived(app.ledger, c.id, true))?.let { app.show(it, true) }
+                    }
+                }
+            }
+        }
+    }
+    if (active.isEmpty()) Empty("tag", tr("কোনো ক্যাটাগরি নেই"))
+    val archived = list.filter { it.archived }
+    if (archived.isNotEmpty()) {
+        Btn(tr("আর্কাইভ করা (") + num(archived.size) + ")", style = "outline") { showArchived = !showArchived }
+        if (showArchived) archived.forEach { c ->
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dab(c.icon, hex(c.color), 40.dp); Spacer(Modifier.width(10.dp)); T(I18n.tn(c.name), modifier = Modifier.weight(1f))
+                Btn(tb("ফিরিয়ে আনুন", "Restore"), style = "soft") { app.apply(Ops.setCategoryArchived(app.ledger, c.id, false)) }
+            }
+        }
+    }
+}
+
+/* ---------------- settings ---------------- */
+
+@Composable
+fun SettingsPage(app: AppState, files: Files) {
+    PageHeader(tb("সেটিংস ও ব্যাকআপ", "Settings & backup"), tb("ভাষা, চেহারা ও আপনার ডেটা", "Language, look and your data"))
+    Card {
+        T(tb("ভাষা", "Language"), 14.sp, bold = true); Spacer(Modifier.height(6.dp))
+        Segmented(listOf("bn" to "বাংলা", "en" to "English"), app.lang) { app.changeSettings(lang = it) }
+        Spacer(Modifier.height(12.dp)); T(tb("সংখ্যা", "Digits"), 14.sp, bold = true); Spacer(Modifier.height(6.dp))
+        Segmented(listOf("bn" to "১২৩", "en" to "123"), app.digits) { app.changeSettings(digits = it) }
+        Spacer(Modifier.height(12.dp)); T(tb("থিম", "Theme"), 14.sp, bold = true); Spacer(Modifier.height(6.dp))
+        Segmented(listOf("time" to tb("সময়", "Time"), "light" to tb("আলো", "Light"), "dark" to tb("অন্ধকার", "Dark"), "system" to tb("ফোনের", "System")), app.theme) { app.changeSettings(theme = it) }
+    }
+    SectionTitle(tb("ব্যাকআপ", "Backup"), "download")
+    Card {
+        T(tb("সব হিসাব শুধু এই ডিভাইসে আছে। ফাইলটাই একমাত্র কপি।", "Everything is only on this device. The file is the only copy."), 13.5.sp, pal.muted)
+        Spacer(Modifier.height(10.dp))
+        Btn(tb("ব্যাকআপ ফাইল নিন", "Save a backup file"), Modifier.fillMaxWidth(), "download", onClick = files.saveBackup)
+        Btn(tb("ব্যাকআপ শেয়ার করুন", "Share a backup"), Modifier.padding(top = 8.dp).fillMaxWidth(), "send", "soft", files.shareBackup)
+        Btn(tb("ব্যাকআপ ফাইল ফেরান (JSON)", "Restore a backup (JSON)"), Modifier.padding(top = 8.dp).fillMaxWidth(), "upload", "outline", files.openBackup)
+        Btn(tb("সব লেনদেন CSV", "All transactions CSV"), Modifier.padding(top = 8.dp).fillMaxWidth(), "download", "outline") { files.exportCsv(null) }
+        Btn(tb("CSV থেকে যোগ করুন", "Add from CSV"), Modifier.padding(top = 8.dp).fillMaxWidth(), "upload", "outline", files.openCsv)
+    }
+    SectionTitle(tb("বিপদ এলাকা", "Danger zone"), "alert")
+    Btn(tb("সব মুছে ফেলুন", "Erase everything"), Modifier.fillMaxWidth(), "trash", "danger") {
+        app.confirm = Confirm(tb("সব হিসাব মুছে ফেলবেন?", "Erase all your books?"), tb("আগে ব্যাকআপ ফাইল নিয়ে রাখুন। নিশ্চিত করতে “মুছুন” লিখুন।", "Save a backup file first. Type “delete” to confirm."), tb("সব মুছুন", "Erase all"), tb("মুছুন", "delete")) {
+            app.snapshot(); app.commit(Defaults.emptyLedger())
+        }
+    }
+}
