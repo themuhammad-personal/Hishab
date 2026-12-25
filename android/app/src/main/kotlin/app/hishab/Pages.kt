@@ -65,6 +65,8 @@ fun HomePage(app: AppState) {
     val s = Accounting.monthSummary(d, app.month)
     val today = Dates.today()
 
+    T(Dates.greeting(java.time.LocalTime.now().hour), 26.sp, font = displayFont, modifier = Modifier.padding(top = 8.dp))
+    T("${Dates.formatLong(today)} · ${Dates.banglaDate(today)}", 13.sp, pal.muted)
     // the money in hand lives in a leather wallet
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF5A3720)).padding(20.dp)) {
         Row(Modifier.fillMaxWidth()) {

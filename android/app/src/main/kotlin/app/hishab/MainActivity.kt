@@ -187,8 +187,10 @@ private fun Shell(app: AppState) {
             if (app.saveFailed) Row(Modifier.fillMaxWidth().background(pal.roseSoft).clickable { app.persist() }.padding(12.dp)) {
                 T(tb("সংরক্ষণ করা যায়নি! লেখা এখনো আছে — জায়গা খালি করে এখানে চাপুন, বা ব্যাকআপ ফাইল নিন।", "Could not save! Your entries are still here — free some space and tap, or take a backup file."), 14.sp, pal.rose, true)
             }
+            Box(Modifier.fillMaxWidth().weight(1f), Alignment.BottomCenter) {
+            Backdrop(app.route)
             holder.SaveableStateProvider(app.route) {
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     when (app.route) {
                         "transactions" -> TransactionsPage(app, files.exportCsv)
                         "dues" -> DuesPage(app)
@@ -202,6 +204,7 @@ private fun Shell(app: AppState) {
                     }
                     Spacer(Modifier.height(32.dp))
                 }
+            }
             }
             Dock(app)
         }

@@ -29,6 +29,7 @@ val copyModel = tasks.register<Copy>("copyModel") {
 tasks.named("preBuild") { dependsOn(copyModel) }
 
 dependencies {
+    implementation("com.caverock:androidsvg-aar:1.4")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
