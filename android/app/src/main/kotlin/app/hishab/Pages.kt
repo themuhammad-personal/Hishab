@@ -119,7 +119,7 @@ fun HomePage(app: AppState) {
             }
         quick("arrow-down-left", tb("আয়", "Income"), pal.leaf) { app.sheet = Sheet.Entry(kind = "income") }
         quick("dues", tb("বাকি", "Due"), pal.rose) { app.sheet = Sheet.Entry(direction = "payable") }
-        quick("swap", tb("স্থানান্তর", "Transfer"), pal.blue) { app.sheet = Sheet.Transfer }
+        quick("swap", tb("স্থানান্তর", "Transfer"), pal.blue) { app.sheet = Sheet.Transfer() }
         quick("basket", tb("ফর্দে যোগ", "To list"), pal.gold) { app.sheet = Sheet.TodoForm() }
     }
 
@@ -388,7 +388,7 @@ fun WalletsPage(app: AppState) {
         val total = Accounting.totalBalance(l, app.derived)
         Num(money(total), 40.sp, if (total < 0) Color(0xFFFFC2B5) else Color(0xFFFFF4DE))
         T(tr("শুধু প্রকৃত পরিশোধ ও স্থানান্তরে বদলায় — বাকি এতে ধরা হয় না।"), 12.5.sp, Color(0xCCE5F2EC))
-        if (active.size >= 2) Row(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(Color(0x40000000)).clickable { app.sheet = Sheet.Transfer }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (active.size >= 2) Row(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(Color(0x40000000)).clickable { app.sheet = Sheet.Transfer() }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon("swap", 18.dp, Color(0xFFFFF4DE)); Spacer(Modifier.width(8.dp)); T(tr("টাকা স্থানান্তর"), 14.sp, Color(0xFFFFF4DE), true)
         }
     }
@@ -403,7 +403,7 @@ fun WalletsPage(app: AppState) {
                 }
                 val b = app.derived.balances[w.id] ?: 0
                 Num(money(b), 17.sp, if (b < 0) pal.rose else pal.ink)
-                IconBtn("swap", tr("{0} থেকে স্থানান্তর", w.name)) { app.sheet = Sheet.Transfer }
+                IconBtn("swap", tr("{0} থেকে স্থানান্তর", w.name)) { app.sheet = Sheet.Transfer(w.id) }
                 IconBtn("edit", tr("{0} সম্পাদনা", w.name)) { app.sheet = Sheet.WalletForm(w.id) }
             }
         }

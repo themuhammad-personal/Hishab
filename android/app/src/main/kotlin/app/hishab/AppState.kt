@@ -14,7 +14,7 @@ sealed class Sheet {
                      val amount: Long? = null, val categoryId: String? = null, val direction: String? = null) : Sheet()
     data class Pay(val txId: String) : Sheet()
     data class History(val txId: String) : Sheet()
-    object Transfer : Sheet()
+    data class Transfer(val from: String? = null) : Sheet()
     data class WalletForm(val id: String? = null) : Sheet()
     data class CategoryForm(val id: String? = null, val kind: String = "expense") : Sheet()
     data class TodoForm(val id: String? = null) : Sheet()
@@ -54,6 +54,10 @@ class AppState(context: Context) {
         I18n.lang = lang; Money.digits = digits
         val stored = file.load()
         if (stored != null) put(stored) else persist()
+        if (app.filesDir.list().orEmpty().any { it.startsWith("ledger.unreadable") } && !prefs.getBoolean("toldUnreadable", false)) {
+            prefs.edit().putBoolean("toldUnreadable", true).apply()
+            show(tb("আগের খাতার ফাইল পড়া যায়নি; সেটি আলাদা করে রাখা আছে।", "The earlier ledger file could not be read; it has been kept aside."), true)
+        }
     }
 
     private fun put(l: Ledger) { ledger = l; derived = Derived(l) }

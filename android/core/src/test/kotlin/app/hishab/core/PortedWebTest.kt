@@ -138,6 +138,14 @@ class PortedWebTest {
         assertTrue(csv.startsWith("\uFEFF"))
     }
 
+    @Test fun dailyCopyIsUsedWhenBothLiveFilesAreBroken() {
+        val dir = Files.createTempDirectory("hishab").toFile()
+        val file = LedgerFile(dir)
+        file.save(l, "2026-01-01")
+        java.io.File(dir, "ledger.json").writeText("x"); java.io.File(dir, "ledger.prev.json").writeText("x")
+        assertEquals(l, file.load())
+    }
+
     @Test fun dailyCopiesKeepSevenDays() {
         val dir = Files.createTempDirectory("hishab").toFile()
         val file = LedgerFile(dir)

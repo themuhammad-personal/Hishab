@@ -190,7 +190,7 @@ class LedgerFile(private val dir: File) {
     fun load(): Ledger? {
         read(main)?.let { return it }
         if (main.isFile) main.copyTo(File(dir, "ledger.unreadable.${System.currentTimeMillis()}.json"), overwrite = true)
-        return read(previous)
+        return read(previous) ?: days().firstNotNullOfOrNull { readDay(it) }
     }
 
     /** Throws on failure; the caller keeps the ledger in memory and retries. */

@@ -28,6 +28,23 @@ class MunshiTest {
         assertTrue("accuracy fell to $right/${rows.size}", right * 100 >= rows.size * 95)
     }
 
+    /** Sentences written after the parser and first run without tuning; reported, not used as a gate. */
+    @Test fun holdout() {
+        val rows = javaClass.getResourceAsStream("/munshi-holdout.tsv")!!.readBytes().toString(Charsets.UTF_8).lines().filter { it.isNotBlank() }
+        val wrong = rows.mapNotNull { row ->
+            val (s, type, taka) = row.split('|')
+            val d = parse(s)
+            if (d.type != type || (taka.isNotEmpty() && d.amount != taka.toLong() * 100)) "$s → ${d.type} ${d.amount?.div(100)} (want $type $taka)" else null
+        }
+        println("MUNSHI HOLDOUT: ${rows.size - wrong.size}/${rows.size}")
+        wrong.forEach { println("  HMISS $it") }
+    }
+
+    @Test fun wordsThatMustNotHijack() {
+        assertEquals("dues", parse("বাকির তালিকা দেখাও").target)
+        assertEquals("transactions", parse("লেনদেনের তালিকা দেখাও").target)
+        assertEquals("todo", parse("লাইট কিনতে হবে").type)
+    }
     @Test fun halfNumbers() {
         assertEquals(25_000L, parse("আড়াইশ টাকার মাছ").amount)
         assertEquals(250_000L, parse("আড়াই হাজার টাকা খরচ").amount)

@@ -212,7 +212,7 @@ object Munshi {
         if (FOREIGN.containsMatchIn(p) && (amt == null || !amt.marked))
             return Draft("foreign", date = date, text = say("খাতা শুধু টাকায় রাখা হয়। টাকায় কত হয়েছে লিখুন।", "The books are kept in taka only. Tell me the amount in taka."))
 
-        val due = DUE.containsMatchIn(p) || unpaidPurchase || has(" (পাব|পাবো|পাবে|দেব|দেবো|pabo|pabe|debo) |দিতে হবে|dite hobe")
+        val due = DUE.containsMatchIn(p) || unpaidPurchase || has("(কাছ|কাছে|kache|kach) .* (পাই|pai) ") || has(" (পাব|পাবো|পাবে|দেব|দেবো|pabo|pabe|debo) |দিতে হবে|dite hobe")
         if (due && SETTLE.containsMatchIn(p)) return Draft("pay-due", amt?.poisha, party = party(tok), target = "dues", date = date,
             text = say("বাকির খাতা থেকে ঠিক বাকিটা বেছে পরিশোধ লিখুন।", "Pick the due in the dues book and record the payment."))
         if (amt == null) {
@@ -224,7 +224,7 @@ object Munshi {
         val title = titleFor(tok, all)
 
         if (due) {
-            val receivable = !unpaidPurchase && RECEIVABLE.containsMatchIn(p) && !has(" (পাবে|pabe) ") ||
+            val receivable = has("(কাছ|কাছে|kache|kach) .* (পাই|pai) ") || !unpaidPurchase && RECEIVABLE.containsMatchIn(p) && !has(" (পাবে|pabe) ") ||
                 !unpaidPurchase && !PAYABLE.containsMatchIn(p) && has("পাওনা|paona")
             val kind = if (receivable) "income" else "expense"
             // a loan never asks for a category
@@ -233,6 +233,7 @@ object Munshi {
         }
 
         val income = when {
+            has("(বিল|bill) .*(আসলো|আসছে|এসেছে|aslo|asche|elo)") -> false
             TO_ME.containsMatchIn(p) -> true
             GOT.containsMatchIn(p) -> true
             GIVE.containsMatchIn(p) || SPEND.containsMatchIn(p) -> false
@@ -249,7 +250,7 @@ object Munshi {
         val d = Derived(l)
         val money = { v: Long -> Money.format(v) }
         // shopping list
-        if (has("তালিকা|ফর্দ|talika|talikay|shopping list|fordo|kinte hobe|কিনতে হবে|list e ")) {
+        if (!has("বাকি|baki|লেনদেন|lenden") && has("তালিকা|ফর্দ|talika|talikay|shopping list|fordo|kinte hobe|কিনতে হবে|list e ")) {
             val bare = p.replace(rx("এর | টা | টি "), " ")
             val existing = l.todos.filter { !it.deleted && !it.done }.firstOrNull { bare.contains(n(it.title).lowercase()) }
             val qty = all.firstOrNull { it.quantity }
@@ -273,7 +274,7 @@ object Munshi {
         }
         // settings and backup
         if (has("dark|অন্ধকার|ডার্ক") && has("mode|theme|মোড|থিম|koro|করো|chalu|চালু")) return Draft("settings", target = "theme=dark")
-        if (has("light mode|light theme|আলো মোড|লাইট")) return Draft("settings", target = "theme=light")
+        if (has("light mode|light theme|আলো মোড|লাইট মোড|লাইট থিম")) return Draft("settings", target = "theme=light")
         if (has("digit|সংখ্যা")) return Draft("settings", target = if (has("english|ইংরেজি|ingreji")) "digits=en" else "digits=bn")
         if (has("language|ভাষা|bhasha") || has("(english|ইংরেজি) (koro|করো)")) return Draft("settings", target = if (has("english|ইংরেজি|ingreji")) "lang=en" else "lang=bn")
         if (has("backup|ব্যাকআপ")) return Draft("backup", text = say("ব্যাকআপ ফাইল কোথায় রাখবেন বেছে নিন।", "Choose where to keep the backup file."))
@@ -288,7 +289,7 @@ object Munshi {
             val s = Accounting.monthSummary(d, month); val net = s.incomeTotal - s.expenseTotal
             return Draft("answer", text = "$label ${if (net >= 0) say("উদ্বৃত্ত", "surplus") else say("ঘাটতি", "shortfall")} ${money(Math.abs(net))}")
         }
-        if (asks && has("বাকি|পাব|পাবো|দেনা|পাওনা|baki|pabo|dena|paona")) {
+        if (asks && has("বাকি|পাব|পাবো|পাবে|দেনা|পাওনা|baki|pabo|pabe|dena|paona")) {
             val t = Accounting.openDueTotals(Accounting.dueItems(d))
             return Draft("answer", text = tr("মোট পাবেন {0} ({1}টি), দিতে হবে {2} ({3}টি)।", money(t.receivable), Money.formatNumber(t.receivableCount.toLong()), money(t.payable), Money.formatNumber(t.payableCount.toLong())))
         }
@@ -297,7 +298,7 @@ object Munshi {
             return Draft("answer", text = "$label ${say("খরচ", "spent")} ${money(Accounting.monthSummary(d, month).expenseTotal)}")
         }
         if (asks && has("আয়|ইনকাম|income|ay ")) return Draft("answer", text = "$label ${say("আয়", "income")} ${money(Accounting.monthSummary(d, month).incomeTotal)}")
-        if (asks && has("টাকা আছে|ব্যালেন্স|balance|taka ache|হাতে")) return Draft("answer", text = say("হাতে আছে ", "In hand ") + money(Accounting.totalBalance(l, d)))
+        if (asks && has("টাকা আছে|কত আছে|koto ache|ব্যালেন্স|balance|taka ache|হাতে")) return Draft("answer", text = say("হাতে আছে ", "In hand ") + money(Accounting.totalBalance(l, d)))
         // navigation
         if (has("দেখাও|দেখান|খোলো|খুলুন|যাও|dekhao|dekhan|kholo|khulo|jao|open|show")) {
             val route = listOf("reports" to "রিপোর্ট|report", "dues" to "বাকি|baki|due", "wallets" to "ওয়ালেট|wallet", "shopping" to "কেনার|shopping",

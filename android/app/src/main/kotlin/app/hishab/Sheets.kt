@@ -19,7 +19,7 @@ fun SheetBody(app: AppState, sheet: Sheet, share: (String, String, String) -> Un
         is Sheet.Entry -> EntrySheet(app, sheet)
         is Sheet.Pay -> PaySheet(app, sheet.txId)
         is Sheet.History -> HistorySheet(app, sheet.txId, share)
-        is Sheet.Transfer -> TransferSheet(app)
+        is Sheet.Transfer -> TransferSheet(app, sheet.from)
         is Sheet.WalletForm -> WalletSheet(app, sheet.id)
         is Sheet.CategoryForm -> CategorySheet(app, sheet)
         is Sheet.TodoForm -> TodoSheet(app, sheet.id)
@@ -65,7 +65,9 @@ private fun EntrySheet(app: AppState, s: Sheet.Entry) {
     var date by rememberSaveable { mutableStateOf(editing?.date ?: Dates.today()) }
     var mode by rememberSaveable { mutableStateOf(if (s.direction != null) "none" else "full") }
     var paidText by rememberSaveable { mutableStateOf("") }
-    var walletId by rememberSaveable { mutableStateOf(editing?.walletId ?: app.defaultWallet()) }
+    // when editing, start from the wallet the money really used, so saving never moves payments by accident
+    val usedWallet = remember(s) { editing?.let { e -> e.walletId ?: app.derived.paymentsByTx[e.id]?.lastOrNull()?.walletId } ?: "" }
+    var walletId by rememberSaveable { mutableStateOf(if (editing != null) usedWallet else app.defaultWallet()) }
     var party by rememberSaveable { mutableStateOf(editing?.party ?: "") }
     var dueDate by rememberSaveable { mutableStateOf(editing?.dueDate ?: "") }
     var note by rememberSaveable { mutableStateOf(editing?.note ?: "") }
@@ -103,7 +105,7 @@ private fun EntrySheet(app: AppState, s: Sheet.Entry) {
             if (calcTotal != null) calcP else null, note, todo?.id)
         if (editing != null) {
             // only move payments when the user actually picked another wallet
-            val err = app.apply(Ops.updateTransaction(app.ledger, editing.id, common.copy(walletId = if (walletId != editing.walletId.orEmpty()) walletId else null)))
+            val err = app.apply(Ops.updateTransaction(app.ledger, editing.id, common.copy(walletId = if (walletId != usedWallet) walletId else null)))
             if (err != null) errors = mapOf("form" to err) else { app.show(tb("পরিবর্তন সংরক্ষিত হয়েছে", "Changes saved")); app.sheet = null }
             return
         }
@@ -218,10 +220,10 @@ private fun HistorySheet(app: AppState, txId: String, share: (String, String, St
 }
 
 @Composable
-private fun TransferSheet(app: AppState) {
+private fun TransferSheet(app: AppState, initial: String?) {
     val wallets = app.ledger.wallets.filter { !it.archived }
-    var from by rememberSaveable { mutableStateOf(wallets.getOrNull(0)?.id ?: "") }
-    var to by rememberSaveable { mutableStateOf(wallets.getOrNull(1)?.id ?: "") }
+    var from by rememberSaveable { mutableStateOf(initial ?: wallets.getOrNull(0)?.id ?: "") }
+    var to by rememberSaveable { mutableStateOf(wallets.firstOrNull { it.id != from }?.id ?: "") }
     var amount by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(Dates.today()) }
     var note by rememberSaveable { mutableStateOf("") }
