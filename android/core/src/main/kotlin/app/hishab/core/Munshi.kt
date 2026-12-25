@@ -116,14 +116,14 @@ object Munshi {
     private val NEG = rx(" (করিনি|করিনাই|করি নি|করি নাই|হয়নি|হয় নি|হয় নাই|হয়নাই|দিইনি|দেইনি|দিনি|দিই নি|দেই নি|দিই নাই|দেই নাই|দিলাম না|দেইনাই|লাগেনি|লাগে নি|লাগে নাই|কিনিনি|কিনি নি|কিনি নাই|কিনলাম না|খাইনি|পাইনি|পাই নি|পাই নাই|পাইনাই|পাঠাইনি|নেইনি|নিইনি|দেয়নি|দেয় নি|দেয় নাই|korini|kori ni|kori nai|korinai|hoyni|hoy ni|hoy nai|dei ni|deini|dei nai|dini|diini|dilam na|lageni|lage nai|kinini|kini nai|kinlam na|paini|pai ni|pai nai|dey nai|deyni) ")
     private val DONT = rx("(লিখো না|লিখবে না|লিখবেন না|যোগ করো না|যোগ কোরো না|যোগ করবেন না|রেখো না|likho na|add koro na|add korona|jog koro na|save koro na|don't|do not)")
     private val BOUGHT = rx("(কিনলাম|কিনেছি|কিনছি|কিনে|নিলাম|নিয়েছি|খেলাম|খেয়েছি|kinlam|kinechi|kinsi|nilam|khelam)")
-    private val DUE = rx("(বাকি|ধার|হাওলাত|পাওনা|দেনা|ঋণ|কর্জ|baki|dhar |dhare|haolat|hawlat|paona|paowna|dena )")
+    private val DUE = rx("(বাকি|বাকী|ধার|হাওলাত|পাওনা|দেনা|ঋণ|কর্জ|bakee|baki|dhar |dhare|haolat|hawlat|paona|paowna|dena )")
     private val RECEIVABLE = rx(" (পাব|পাবো|পাওনা|পাইবো|পামু|pabo|pab|paona|paowna|pamu) |(ধার|হাওলাত|কর্জ) (দিলাম|দিয়েছি|দিছি|দিলুম)|(dhar|haolat) (dilam|diyechi|disi|dichi)|বাকিতে (বিক্রি|বেচ|দিলাম)|baki(te)? (bikri|bech|dilam)|আমার কাছ থেকে .*(ধার|বাকি)|amar kach theke .*(dhar|baki)")
     private val PAYABLE = rx(" (পাবে|পাইবে|পাবেন|দেব|দেবো|দিব|দিবো|দিমু|pabe|paben|debo|dibo|dimu) |(দিতে হবে|dite hobe|dite hbe)|(ধার|হাওলাত|কর্জ) (নিলাম|নিয়েছি|নিছি|করলাম|করেছি|আনলাম)|(dhar|haolat) (nilam|niyechi|nisi|korlam|anlam)")
     private val SETTLE = rx("(শোধ|পরিশোধ|ফেরত|shodh|shod |porishodh|ferot|ferat|মিটিয়ে|mitiye)")
     private val GIVE = rx(" (দিলাম|দিয়েছি|দিছি|দিয়ে দিলাম|দিলুম|পাঠালাম|পাঠাইলাম|পাঠিয়েছি|করলাম খরচ|dilam|diyechi|diyesi|disi|dichi|pathalam|pathaisi|pathiyechi) ")
-    private val GOT = rx("(পেলাম|পেয়েছি|পাইলাম|পাইছি|পেয়ে গেলাম|পেইছি|এলো |এসেছে|আসলো|আসছে|ঢুকলো|ঢুকছে|ঢুকেছে|জমা হলো|বিক্রি|বেচলাম|বেচে|pelam|peyechi|pailam|paisi|paichi|elo |esheche|aslo|asche|dhuklo|dhukse|bikri|bechlam|beche |received)")
+    private val GOT = rx("(পেলাম|পেয়েছি|পাইলাম|পাইছি|পেয়ে গেলাম|পেইছি| এলো |এসেছে|আসলো|আসছে|ঢুকলো|ঢুকছে|ঢুকেছে|জমা হলো|বিক্রি|বেচলাম|বেচে|pelam|peyechi|pailam|paisi|paichi| elo |esheche|aslo|asche|dhuklo|dhukse|bikri|bechlam|beche |received)")
     private val TO_ME = rx("(আমাকে|আমারে|amake|amare) .*(দিল|দিলো|দিলেন|দিয়েছে|দিছে|পাঠাল|পাঠালো|পাঠিয়েছে|পাঠাইছে|dilo|dilen|diyeche|dise|pathalo|pathiyeche|pathaise)|(পাঠিয়েছে|পাঠাইছে|পাঠালো|pathiyeche|pathaise|pathalo) |(থেকে|theke) .*(দিল|দিলো|দিয়েছে|dilo|diyeche) ")
-    private val SPEND = rx("(খরচ|কিনলাম|কিনেছি|খেলাম|খেয়েছি|লাগলো|লাগল|লেগেছে|গেলো|গেল |গেছে|khoroch|khorcha|kharoch|kinlam|kinechi|khelam|laglo|lagse|gelo|geche|spent)")
+    private val SPEND = rx("(খরচ|বাজার করলাম|bazar korlam|কিনলাম|কিনেছি|খেলাম|খেয়েছি|লাগলো|লাগল|লেগেছে|গেলো|গেল |গেছে|khoroch|khorcha|kharoch|kinlam|kinechi|khelam|laglo|lagse|gelo|geche|spent)")
     private val EARN_NOUN = rx("(আয়|ইনকাম|বেতন|মাইনে|উপার্জন|উপহার পেল|income|salary|beton|betan| ay )")
 
     private val CATEGORY_WORDS: List<Pair<String, Regex>> = listOf(
@@ -212,7 +212,7 @@ object Munshi {
         if (FOREIGN.containsMatchIn(p) && (amt == null || !amt.marked))
             return Draft("foreign", date = date, text = say("খাতা শুধু টাকায় রাখা হয়। টাকায় কত হয়েছে লিখুন।", "The books are kept in taka only. Tell me the amount in taka."))
 
-        val due = DUE.containsMatchIn(p) || unpaidPurchase || has(" (পাব|পাবো|পাবে|pabo|pabe) |দিতে হবে|dite hobe")
+        val due = DUE.containsMatchIn(p) || unpaidPurchase || has(" (পাব|পাবো|পাবে|দেব|দেবো|pabo|pabe|debo) |দিতে হবে|dite hobe")
         if (due && SETTLE.containsMatchIn(p)) return Draft("pay-due", amt?.poisha, party = party(tok), target = "dues", date = date,
             text = say("বাকির খাতা থেকে ঠিক বাকিটা বেছে পরিশোধ লিখুন।", "Pick the due in the dues book and record the payment."))
         if (amt == null) {
