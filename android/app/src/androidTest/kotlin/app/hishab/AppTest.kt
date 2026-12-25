@@ -27,6 +27,27 @@ class AppTest {
         assertFalse(info.requestedPermissions.orEmpty().any { it == android.Manifest.permission.INTERNET })
     }
 
+    @Test fun onnxModelRunsOnDevice() {
+        var got: Pair<String, Double>? = null
+        var done = false
+        Model.guess(InstrumentationRegistry.getInstrumentation().targetContext, "আজ বাজারে ৫০০ টাকা খরচ") { got = it; done = true }
+        rule.waitUntil(60_000) { done }
+        assertEquals("add_expense", got?.first)
+    }
+
+    @Test fun munshiAsksBeforeWriting() {
+        val before = rule.activity.state.ledger.transactions.size
+        rule.onNodeWithContentDescription("মুনশি").performClick()
+        rule.onNodeWithContentDescription("মুনশিকে লিখুন…").performTextInput("আড়াইশ টাকার মাছ কিনলাম")
+        rule.onNodeWithContentDescription("send").performClick()
+        rule.waitForIdle()
+        assertEquals(before, rule.activity.state.ledger.transactions.size)
+        shot("22-munshi-voucher")
+        rule.onNodeWithText("নিশ্চিত করুন").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(25000L, rule.activity.state.ledger.transactions.last().amount)
+    }
+
     @Test fun writeExpenseAndVisitEveryPage() {
         shot("01-home-empty")
         rule.onNodeWithContentDescription("নতুন হিসাব").performClick()

@@ -104,3 +104,25 @@ tampered.push({ text: "{not json", errors: parseBackup("{not json").errors }, { 
 
 writeFileSync("android/core/src/test/resources/golden.json", JSON.stringify({ ledgers, money, parse, lines, scales, dates, budgets, remainders, icons, tampered }));
 console.log("golden written");
+
+// ---- big model: tokenizer tables, token ids and logits from the web implementation ----
+const tk = readFileSync("src/lib/big-tokenizer.ts", "utf8");
+const tables = tk.split("\n").find((l) => l.startsWith("const DATA"))!;
+writeFileSync("android/core/src/main/resources/tokenizer.json", tables.slice(tables.indexOf("= {") + 2).trim().replace(/;$/, ""));
+const { makeTokenizer } = await import("../../src/lib/big-tokenizer");
+const ort = await import("onnxruntime-web");
+ort.env.wasm.numThreads = 1;
+const tokenizer = makeTokenizer(JSON.parse(readFileSync("public/model/vocab.json", "utf8")));
+const session = await ort.InferenceSession.create(new Uint8Array(readFileSync("public/model/model_int8.onnx")), { executionProviders: ["wasm"] });
+const texts = ["আজ বাজারে ৫০০ টাকা খরচ", "বেতন পেলাম ৩০,০০০", "রহিমের কাছে ২০০ টাকা পাব", "ajke rickshaw vara 60 taka", "dhar nilam 1000", "ফর্দে ২ কেজি চাল যোগ করো",
+  "হাতে কত টাকা আছে?", "কেমন আছো", "আড়াইশ টাকার মাছ কিনলাম", "“quoted” — [SEP] test… ড়ো য়", "বিকাশে ৫০০ টাকা পাঠালাম", ""];
+const model = [] as unknown[];
+for (const t of texts) {
+  const ids = tokenizer.encode(t);
+  const big = (a: number[]) => new ort.Tensor("int64", BigInt64Array.from(a.map(BigInt)), [1, a.length]);
+  const out = await session.run({ input_ids: big(ids), attention_mask: big(ids.map(() => 1)) });
+  const logits = Array.from(out.logits.data as Float32Array);
+  model.push({ t, ids, best: logits.indexOf(Math.max(...logits)), logits: logits.map((v) => v.toFixed(4)) });
+}
+writeFileSync("android/core/src/test/resources/model-golden.json", JSON.stringify(model));
+console.log("model golden written", model.length);

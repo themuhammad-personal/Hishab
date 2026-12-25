@@ -47,17 +47,18 @@ class AppState(context: Context) {
     var confirm by mutableStateOf<Confirm?>(null)
     var toast by mutableStateOf<Toast?>(null)
     var menuOpen by mutableStateOf(false)
+    val munshi = MunshiState()
 
     init {
         I18n.lang = lang; Money.digits = digits
         val stored = file.load()
-        if (stored != null) setLedger(stored) else setLedger(ledger).also { persist() }
+        if (stored != null) put(stored) else persist()
     }
 
-    private fun setLedger(l: Ledger) { ledger = l; derived = Derived(l) }
+    private fun put(l: Ledger) { ledger = l; derived = Derived(l) }
 
     /** Every write goes through here: memory first, then an atomic save. A failed save keeps everything and says so. */
-    fun commit(l: Ledger) { setLedger(l); persist() }
+    fun commit(l: Ledger) { put(l); persist() }
 
     fun persist() {
         val snapshot = ledger

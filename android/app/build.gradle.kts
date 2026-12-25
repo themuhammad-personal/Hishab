@@ -18,8 +18,18 @@ android {
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/model-assets"))
+    androidResources { noCompress += "onnx" }
 }
+// the model lives once in the repository (public/model, shared with the web app)
+val copyModel = tasks.register<Copy>("copyModel") {
+    from(rootDir.resolve("../public/model")) { include("model_int8.onnx", "vocab.json") }
+    into(layout.buildDirectory.dir("generated/model-assets/model"))
+}
+tasks.named("preBuild") { dependsOn(copyModel) }
+
 dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")

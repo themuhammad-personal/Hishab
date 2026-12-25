@@ -120,6 +120,7 @@ fun SectionTitle(text: String, icon: String? = null, action: (@Composable () -> 
 
 @Composable
 fun Btn(label: String, modifier: Modifier = Modifier, icon: String? = null, style: String = "primary", onClick: () -> Unit) {
+    val description = if (label.isEmpty()) Modifier.semantics { contentDescription = icon ?: "" } else Modifier
     val (bg, fg, border) = when (style) {
         "soft" -> Triple(pal.primary.copy(alpha = 0.14f), pal.primary, Color.Transparent)
         "outline" -> Triple(Color.Transparent, pal.ink, pal.line)
@@ -127,7 +128,7 @@ fun Btn(label: String, modifier: Modifier = Modifier, icon: String? = null, styl
         else -> Triple(pal.primary, pal.onPrimary, Color.Transparent)
     }
     val shape = RoundedCornerShape(16.dp)
-    Row(modifier.heightIn(min = 48.dp).clip(shape).background(bg).border(1.dp, border, shape).clickable(onClick = onClick).padding(horizontal = 16.dp),
+    Row(modifier.then(description).heightIn(min = 48.dp).clip(shape).background(bg).border(1.dp, border, shape).clickable(onClick = onClick).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Icon(icon, 18.dp, fg, 2.1f)
         if (icon != null && label.isNotEmpty()) Spacer(Modifier.width(8.dp))
