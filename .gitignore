@@ -17,3 +17,12 @@ raw
 
 # preview tooling
 .vite-source-tags.js
+
+# Android build artifacts & secrets (never commit signing keys or local SDK paths)
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+*.jks
+*.keystore
+*.p12
