@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: ['android/compose-port-2']
+    branches: ['android/compose-port-2', 'android/kotlin-compose-native-r2']
   workflow_dispatch:
 permissions:
   contents: read
