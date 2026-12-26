@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         IconPaths.load(this)
+        loadLearned(this)
         state = androidx.lifecycle.ViewModelProvider(this)[Holder::class.java].state
         setContent { HishabApp(state) }
     }
@@ -193,6 +194,15 @@ private fun Shell(app: AppState) {
     val context = LocalContext.current
     val files = rememberFiles(app)
     val holder = rememberSaveableStateHolder()
+    LaunchedEffect(app.fileAction) {
+        when (app.fileAction) {
+            "backup" -> files.saveBackup()
+            "csv-all" -> files.exportCsv(null)
+            "csv-month" -> files.exportCsv(app.month)
+            else -> return@LaunchedEffect
+        }
+        app.fileAction = null
+    }
 
     // back closes the top-most layer, then returns home, then leaves the app
     BackHandler(app.confirm != null || app.sheet != null || app.menuOpen || app.route != "home") {

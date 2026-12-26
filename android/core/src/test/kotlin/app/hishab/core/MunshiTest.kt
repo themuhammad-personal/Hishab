@@ -10,7 +10,7 @@ class MunshiTest {
     private val l = Defaults.emptyLedger(1)
     @Before fun reset() { I18n.lang = "bn"; Money.digits = "bn" }
     private fun parse(s: String, ledger: Ledger = l) = Munshi.parse(s, ledger, TODAY)
-    private fun cat(d: Draft) = l.categories.find { it.id == d.categoryId }?.name
+    private fun cat(d: Sketch) = l.categories.find { it.id == d.categoryId }?.name
 
     /** Type and amount of every sentence in the set. Prints the accuracy; a regression below the floor fails. */
     @Test fun sentenceSet() {

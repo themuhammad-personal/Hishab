@@ -25,7 +25,7 @@ fun SheetBody(app: AppState, sheet: Sheet, share: (String, String, String) -> Un
         is Sheet.TodoForm -> TodoSheet(app, sheet.id)
         is Sheet.BudgetForm -> BudgetSheet(app, sheet)
         is Sheet.Insight -> InsightSheet(app, sheet.categoryId)
-        is Sheet.Munshi -> MunshiSheet(app)
+        is Sheet.Munshi -> MunshiSheet(app, share)
     }
 }
 

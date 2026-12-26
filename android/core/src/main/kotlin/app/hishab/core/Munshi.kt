@@ -7,7 +7,7 @@ import java.text.Normalizer
  * মুনশি, the offline assistant. A rule parser written for the app (it is NOT a line-by-line port of
  * the web's assistant.ts/agent.ts). It only ever proposes; the user confirms before anything is written.
  */
-data class Draft(
+data class Sketch(
     val type: String,                 // expense income payable receivable todo todo-edit pay-due navigate insight settings backup answer negated foreign ask-amount unknown
     val amount: Long? = null,
     val title: String = "",
@@ -192,9 +192,9 @@ object Munshi {
 
     private fun say(bn: String, en: String) = if (I18n.isEn) en else bn
 
-    fun parse(input: String, l: Ledger, today: String = Dates.today()): Draft {
+    fun parse(input: String, l: Ledger, today: String = Dates.today()): Sketch {
         val tok = tokens(input)
-        if (tok.isEmpty()) return Draft("unknown", text = say("কিছু লিখুন।", "Write something."))
+        if (tok.isEmpty()) return Sketch("unknown", text = say("কিছু লিখুন।", "Write something."))
         val p = " " + tok.joinToString(" ") + " "
         val all = amounts(tok)
         val amt = pick(all)
@@ -203,22 +203,22 @@ object Munshi {
 
         command(p, l, amt, all, tok, today)?.let { return it }
 
-        if (DONT.containsMatchIn(p)) return Draft("negated", text = say("ঠিক আছে, কিছু লিখলাম না।", "All right, nothing was written."))
+        if (DONT.containsMatchIn(p)) return Sketch("negated", text = say("ঠিক আছে, কিছু লিখলাম না।", "All right, nothing was written."))
         val negated = NEG.containsMatchIn(p)
         // "কিনলাম কিন্তু টাকা দিইনি" is a due, not a denial
         val unpaidPurchase = negated && has("(দিইনি|দেইনি|দিনি|দেই নি|দিই নি|দেই নাই|dei ni|deini|dini|dei nai)") && (BOUGHT.containsMatchIn(p) || has("(বাকি|baki)"))
-        if (negated && !unpaidPurchase) return Draft("negated", text = say("এটা “হয়নি” বলছেন, তাই কোনো হিসাব লিখলাম না।", "You said it did not happen, so nothing was written."))
+        if (negated && !unpaidPurchase) return Sketch("negated", text = say("এটা “হয়নি” বলছেন, তাই কোনো হিসাব লিখলাম না।", "You said it did not happen, so nothing was written."))
 
         if (FOREIGN.containsMatchIn(p) && (amt == null || !amt.marked))
-            return Draft("foreign", date = date, text = say("খাতা শুধু টাকায় রাখা হয়। টাকায় কত হয়েছে লিখুন।", "The books are kept in taka only. Tell me the amount in taka."))
+            return Sketch("foreign", date = date, text = say("খাতা শুধু টাকায় রাখা হয়। টাকায় কত হয়েছে লিখুন।", "The books are kept in taka only. Tell me the amount in taka."))
 
         val due = DUE.containsMatchIn(p) || unpaidPurchase || has("(কাছ|কাছে|kache|kach) .* (পাই|pai) ") || has(" (পাব|পাবো|পাবে|দেব|দেবো|pabo|pabe|debo) |দিতে হবে|dite hobe")
-        if (due && SETTLE.containsMatchIn(p)) return Draft("pay-due", amt?.poisha, party = party(tok), target = "dues", date = date,
+        if (due && SETTLE.containsMatchIn(p)) return Sketch("pay-due", amt?.poisha, party = party(tok), target = "dues", date = date,
             text = say("বাকির খাতা থেকে ঠিক বাকিটা বেছে পরিশোধ লিখুন।", "Pick the due in the dues book and record the payment."))
         if (amt == null) {
             if (due || SPEND.containsMatchIn(p) || GIVE.containsMatchIn(p) || GOT.containsMatchIn(p))
-                return Draft("ask-amount", date = date, text = say("কত টাকা?", "How much?"))
-            return Draft("unknown", text = say("বুঝতে পারিনি। যেমন লিখুন: “আজ বাজারে ৫০০ টাকা খরচ”।", "I did not understand. Try: “spent 500 taka at the bazaar”."))
+                return Sketch("ask-amount", date = date, text = say("কত টাকা?", "How much?"))
+            return Sketch("unknown", text = say("বুঝতে পারিনি। যেমন লিখুন: “আজ বাজারে ৫০০ টাকা খরচ”।", "I did not understand. Try: “spent 500 taka at the bazaar”."))
         }
         val wallet = walletFor(p, l)?.id
         val title = titleFor(tok, all)
@@ -229,7 +229,7 @@ object Munshi {
             val kind = if (receivable) "income" else "expense"
             // a loan never asks for a category
             val cat = categoryFor(p, kind, l) ?: (if (receivable) fallback(l, kind) else named(l, kind, "দোকান বাকি") ?: fallback(l, kind))
-            return Draft(if (receivable) "receivable" else "payable", amt.poisha, title, cat.id, null, date, party(tok))
+            return Sketch(if (receivable) "receivable" else "payable", amt.poisha, title, cat.id, null, date, party(tok))
         }
 
         val income = when {
@@ -241,11 +241,11 @@ object Munshi {
         }
         val kind = if (income) "income" else "expense"
         val cat = categoryFor(p, kind, l) ?: fallback(l, kind)
-        return Draft(kind, amt.poisha, title.ifEmpty { cat.name }, cat.id, wallet, date, party(tok))
+        return Sketch(kind, amt.poisha, title.ifEmpty { cat.name }, cat.id, wallet, date, party(tok))
     }
 
     /** Questions and app commands (Bangla and Banglish). */
-    private fun command(p: String, l: Ledger, amt: Amount?, all: List<Amount>, tok: List<String>, today: String): Draft? {
+    private fun command(p: String, l: Ledger, amt: Amount?, all: List<Amount>, tok: List<String>, today: String): Sketch? {
         fun has(re: String) = rx(re).containsMatchIn(p)
         val d = Derived(l)
         val money = { v: Long -> Money.format(v) }
@@ -258,28 +258,28 @@ object Munshi {
             val price = pick(all.filter { !it.quantity })?.poisha
             val priority = if (has("জরুরি|joruri|urgent")) "high" else null
             if (existing != null && (price != null || qty != null || priority != null) && has("করো|কর |koro|kor |বদল|bodlao|দাম|dam "))
-                return Draft("todo-edit", price, existing.title, target = existing.id, qtyMilli = qty?.let { it.poisha * 10 }, unit = unit, priority = priority)
-            if (has("দেখাও|দেখান|খোল|dekhao|kholo|open")) return Draft("navigate", target = "shopping")
+                return Sketch("todo-edit", price, existing.title, target = existing.id, qtyMilli = qty?.let { it.poisha * 10 }, unit = unit, priority = priority)
+            if (has("দেখাও|দেখান|খোল|dekhao|kholo|open")) return Sketch("navigate", target = "shopping")
             val skip = words("তালিকা তালিকায় তালিকাতে ফর্দ ফর্দে যোগ করো কর রাখো কিনতে হবে দাম টাকা shopping list e talikay fordo jog koro add rakho kinte hobe dam taka tk জরুরি joruri urgent")
             val used = all.flatMap { it.start until it.end + if (it.quantity) 1 else 0 }.toSet()
             val name = tok.filterIndexed { i, t -> i !in used && t !in skip }.joinToString(" ").take(80)
-            if (name.isNotEmpty()) return Draft("todo", price, name, categoryId = (categoryFor(p, "expense", l) ?: fallback(l, "expense")).id,
+            if (name.isNotEmpty()) return Sketch("todo", price, name, categoryId = (categoryFor(p, "expense", l) ?: fallback(l, "expense")).id,
                 qtyMilli = qty?.let { it.poisha * 10 }, unit = unit, priority = priority)
         }
         if (amt != null) return null
         // category insight
         if (has("বিস্তারিত|bistarito|details|detail")) {
             val c = l.categories.filter { !it.archived }.firstOrNull { c -> n(c.name).lowercase().split(' ').first().let { p.contains(" $it") } }
-            if (c != null) return Draft("insight", target = c.id)
+            if (c != null) return Sketch("insight", target = c.id)
         }
         // settings and backup
-        if (has("dark|অন্ধকার|ডার্ক") && has("mode|theme|মোড|থিম|koro|করো|chalu|চালু")) return Draft("settings", target = "theme=dark")
-        if (has("light mode|light theme|আলো মোড|লাইট মোড|লাইট থিম")) return Draft("settings", target = "theme=light")
-        if (has("digit|সংখ্যা")) return Draft("settings", target = if (has("english|ইংরেজি|ingreji")) "digits=en" else "digits=bn")
-        if (has("language|ভাষা|bhasha") || has("(english|ইংরেজি) (koro|করো)")) return Draft("settings", target = if (has("english|ইংরেজি|ingreji")) "lang=en" else "lang=bn")
-        if (has("backup|ব্যাকআপ")) return Draft("backup", text = say("ব্যাকআপ ফাইল কোথায় রাখবেন বেছে নিন।", "Choose where to keep the backup file."))
+        if (has("dark|অন্ধকার|ডার্ক") && has("mode|theme|মোড|থিম|koro|করো|chalu|চালু")) return Sketch("settings", target = "theme=dark")
+        if (has("light mode|light theme|আলো মোড|লাইট মোড|লাইট থিম")) return Sketch("settings", target = "theme=light")
+        if (has("digit|সংখ্যা")) return Sketch("settings", target = if (has("english|ইংরেজি|ingreji")) "digits=en" else "digits=bn")
+        if (has("language|ভাষা|bhasha") || has("(english|ইংরেজি) (koro|করো)")) return Sketch("settings", target = if (has("english|ইংরেজি|ingreji")) "lang=en" else "lang=bn")
+        if (has("backup|ব্যাকআপ")) return Sketch("backup", text = say("ব্যাকআপ ফাইল কোথায় রাখবেন বেছে নিন।", "Choose where to keep the backup file."))
         // limits
-        if (has("সীমা কী|কী পার|কি পার|shima ki|ki paro|what can you")) return Draft("answer",
+        if (has("সীমা কী|কী পার|কি পার|shima ki|ki paro|what can you")) return Sketch("answer",
             text = say("আমি মুনশি। হিসাব লিখতে ও খাতার প্রশ্নের উত্তর দিতে পারি। ইন্টারনেট, লাইভ দাম বা খবর পারি না।", "I am Munshi. I can write entries and answer questions about your books. I cannot use the internet or give live prices or news."))
         // questions
         val month = if (has("গত মাস|goto mas|goto mash|last month")) Dates.shiftMonth(Dates.monthKeyOf(today), -1) else Dates.monthKeyOf(today)
@@ -287,24 +287,24 @@ object Munshi {
         val label = if (month != Dates.monthKeyOf(today)) say("গত মাসে", "Last month") else say("এই মাসে", "This month")
         if (asks && has("বাঁচল|বাচল|বাঁচলো|সঞ্চয়|উদ্বৃত্ত|bachlo|bachl|saving|saved")) {
             val s = Accounting.monthSummary(d, month); val net = s.incomeTotal - s.expenseTotal
-            return Draft("answer", text = "$label ${if (net >= 0) say("উদ্বৃত্ত", "surplus") else say("ঘাটতি", "shortfall")} ${money(Math.abs(net))}")
+            return Sketch("answer", text = "$label ${if (net >= 0) say("উদ্বৃত্ত", "surplus") else say("ঘাটতি", "shortfall")} ${money(Math.abs(net))}")
         }
         if (asks && has("বাকি|পাব|পাবো|পাবে|দেনা|পাওনা|baki|pabo|pabe|dena|paona")) {
             val t = Accounting.openDueTotals(Accounting.dueItems(d))
-            return Draft("answer", text = tr("মোট পাবেন {0} ({1}টি), দিতে হবে {2} ({3}টি)।", money(t.receivable), Money.formatNumber(t.receivableCount.toLong()), money(t.payable), Money.formatNumber(t.payableCount.toLong())))
+            return Sketch("answer", text = tr("মোট পাবেন {0} ({1}টি), দিতে হবে {2} ({3}টি)।", money(t.receivable), Money.formatNumber(t.receivableCount.toLong()), money(t.payable), Money.formatNumber(t.payableCount.toLong())))
         }
         if (asks && has("খরচ|khoroch|khorcha|spent|spend")) {
-            if (has("আজ|aj |ajke|today")) return Draft("answer", text = say("আজ খরচ ", "Spent today ") + money(d.active.filter { it.kind == "expense" && it.date == today }.sumOf { it.amount }))
-            return Draft("answer", text = "$label ${say("খরচ", "spent")} ${money(Accounting.monthSummary(d, month).expenseTotal)}")
+            if (has("আজ|aj |ajke|today")) return Sketch("answer", text = say("আজ খরচ ", "Spent today ") + money(d.active.filter { it.kind == "expense" && it.date == today }.sumOf { it.amount }))
+            return Sketch("answer", text = "$label ${say("খরচ", "spent")} ${money(Accounting.monthSummary(d, month).expenseTotal)}")
         }
-        if (asks && has("আয়|ইনকাম|income|ay ")) return Draft("answer", text = "$label ${say("আয়", "income")} ${money(Accounting.monthSummary(d, month).incomeTotal)}")
-        if (asks && has("টাকা আছে|কত আছে|koto ache|ব্যালেন্স|balance|taka ache|হাতে")) return Draft("answer", text = say("হাতে আছে ", "In hand ") + money(Accounting.totalBalance(l, d)))
+        if (asks && has("আয়|ইনকাম|income|ay ")) return Sketch("answer", text = "$label ${say("আয়", "income")} ${money(Accounting.monthSummary(d, month).incomeTotal)}")
+        if (asks && has("টাকা আছে|কত আছে|koto ache|ব্যালেন্স|balance|taka ache|হাতে")) return Sketch("answer", text = say("হাতে আছে ", "In hand ") + money(Accounting.totalBalance(l, d)))
         // navigation
         if (has("দেখাও|দেখান|খোলো|খুলুন|যাও|dekhao|dekhan|kholo|khulo|jao|open|show")) {
             val route = listOf("reports" to "রিপোর্ট|report", "dues" to "বাকি|baki|due", "wallets" to "ওয়ালেট|wallet", "shopping" to "কেনার|shopping",
                 "budget" to "বাজেট|budget", "categories" to "ক্যাটাগরি|category|categories", "settings" to "সেটিং|setting",
                 "transactions" to "লেনদেন|lenden|transaction", "home" to "হোম|home").firstOrNull { has(it.second) }?.first
-            if (route != null) return Draft("navigate", target = route)
+            if (route != null) return Sketch("navigate", target = route)
         }
         return null
     }

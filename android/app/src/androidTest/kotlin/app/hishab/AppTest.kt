@@ -38,12 +38,12 @@ class AppTest {
     @Test fun munshiAsksBeforeWriting() {
         val before = rule.activity.state.ledger.transactions.size
         rule.onNodeWithContentDescription("মুনশি").performClick()
-        rule.onNodeWithContentDescription("মুনশিকে লিখুন…").performTextInput("আড়াইশ টাকার মাছ কিনলাম")
+        rule.onNodeWithContentDescription("মুনশিকে বলুন — যেমন: বাজারে ৫০০ টাকা খরচ").performTextInput("আড়াইশ টাকার মাছ কিনলাম")
         rule.onNodeWithContentDescription("send").performClick()
         rule.waitForIdle()
         assertEquals(before, rule.activity.state.ledger.transactions.size)
         shot("22-munshi-voucher")
-        rule.onNodeWithText("নিশ্চিত করুন").performScrollTo().performClick()
+        rule.onNodeWithText("খাতায় তুলুন").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(25000L, rule.activity.state.ledger.transactions.last().amount)
     }

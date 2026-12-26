@@ -268,6 +268,15 @@ fun TransactionsPage(app: AppState, exportCsv: (String?) -> Unit) {
     var cat by rememberSaveable { mutableStateOf("") }
     var wallet by rememberSaveable { mutableStateOf("") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(app.txQuery) {
+        val asked = app.txQuery ?: return@LaunchedEffect
+        q = asked["q"] ?: ""
+        filter = asked["filter"] ?: "all"
+        scope = asked["scope"] ?: "month"
+        cat = asked["cat"] ?: ""
+        wallet = asked["wallet"] ?: ""
+        app.txQuery = null
+    }
     val d = app.derived
     val needle = q.trim().lowercase()
     val rows = d.active.filter { scope == "all" || Dates.monthKeyOf(it.date) == app.month }
