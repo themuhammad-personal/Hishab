@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +28,18 @@ object Model {
 
     private fun load(app: android.content.Context) = model ?: BigModel(app.assets.open("model/model_int8.onnx").readBytes(),
         app.assets.open("model/vocab.json").bufferedReader().readText()).also { model = it }
+
+    /**
+     * Reads both models before the first sentence needs them. The small one is parsed on its own
+     * thread: without this the first send parses it on the screen's thread and the panel freezes.
+     */
+    fun warm(context: Context) {
+        warmSmall()
+        val app = context.applicationContext
+        io.execute { runCatching { load(app) } }
+    }
+
+    fun warmSmall() = kotlin.concurrent.thread { runCatching { SmallModel.classify("আজ বাজারে ৫০০ টাকা খরচ"); Dialogue.starters() } }
 
     fun guess(context: Context, text: String, done: (Pair<String, Double>?) -> Unit) {
         val app = context.applicationContext
@@ -311,11 +325,15 @@ private fun VoucherCard(v: Voucher, onConfirm: () -> Unit) {
     }
 }
 
+/**
+ * The panel: header, the conversation (only the rows on screen are built, and it follows the newest
+ * turn), and the suggestions and writing box pinned at the bottom.
+ */
 @Composable
-fun MunshiSheet(app: AppState, share: (String, String, String) -> Unit) {
+fun ColumnScope.MunshiSheet(app: AppState, share: (String, String, String) -> Unit) {
     val context = LocalContext.current
-    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val m = app.munshi
+    LaunchedEffect(Unit) { Model.warm(context) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Art("seal", Modifier.size(48.dp))
         Spacer(Modifier.width(10.dp))
@@ -326,7 +344,24 @@ fun MunshiSheet(app: AppState, share: (String, String, String) -> Unit) {
         if (m.log.isNotEmpty()) IconBtn("refresh", tr("নতুন পাতায় আলাপ শুরু করুন")) { m.log.clear(); m.dialogue = DialogueState() }
         IconBtn("close", tr("মুনশির খাতা বন্ধ করুন")) { app.sheet = null }
     }
-    if (m.log.isEmpty()) {
+    val list = rememberLazyListState()
+    // Show the newest question with its answer under it
+    LaunchedEffect(m.log.size) {
+        val asked = m.log.indexOfLast { it.mine }
+        if (asked >= 0) list.animateScrollToItem(asked)
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (m.log.isEmpty()) item { Welcome(app, context, share) }
+        items(m.log.size) { i -> Message(app, context, m.log[i], share) }
+        if (m.thinking) item { T(tr("মুনশি লিখছেন"), 13.sp, pal.muted) }
+    }
+    Suggestions(app, context, share)
+    Composer(app, context, share)
+}
+
+@Composable
+private fun Welcome(app: AppState, context: Context, share: (String, String, String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         var skills by remember { mutableStateOf(false) }
         val hour = java.time.LocalTime.now().hour
         T(Dates.greeting(hour) + tr("! আমি মুনশি।"), 19.sp, font = displayFont)
@@ -341,7 +376,11 @@ fun MunshiSheet(app: AppState, share: (String, String, String) -> Unit) {
             items.forEach { e -> Chip("“$e”") { send(app, context, e, share) } }
         }
     }
-    m.log.takeLast(16).forEach { msg ->
+}
+
+@Composable
+private fun Message(app: AppState, context: Context, msg: Msg, share: (String, String, String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.mine) Arrangement.End else Arrangement.Start) {
             T(msg.text, 15.sp, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (msg.mine) pal.primary.copy(alpha = 0.16f) else pal.solid).padding(horizontal = 14.dp, vertical = 8.dp))
         }
@@ -351,11 +390,25 @@ fun MunshiSheet(app: AppState, share: (String, String, String) -> Unit) {
             open.forEach { run(app, context, msg, it, share) }
         }
     }
-    if (m.thinking) T(tr("মুনশি লিখছেন"), 13.sp, pal.muted)
-    val suggestions = (m.log.lastOrNull { !it.mine }?.suggest?.ifEmpty { null } ?: Dialogue.starters(if (app.route == "home") "/" else "/${app.route}")).take(6)
+}
+
+@Composable
+private fun Suggestions(app: AppState, context: Context, share: (String, String, String) -> Unit) {
+    val last = app.munshi.log.lastOrNull { !it.mine }
+    val route = app.route
+    val suggestions = remember(last, route) {
+        (last?.suggest?.ifEmpty { null } ?: Dialogue.starters(if (route == "home") "/" else "/$route")).take(6)
+    }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         suggestions.forEach { s -> Chip(s) { send(app, context, s, share) } }
     }
+}
+
+/** The only part that reads the typed text, so a keystroke redraws nothing else. */
+@Composable
+private fun Composer(app: AppState, context: Context, share: (String, String, String) -> Unit) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val m = app.munshi
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) { Field("", m.input, { m.input = it }, tr("মুনশিকে বলুন — যেমন: বাজারে ৫০০ টাকা খরচ")) }
         Btn("", Modifier.semantics { contentDescription = tr("পাঠান") }, "send") { focus.clearFocus(); send(app, context, m.input, share) }

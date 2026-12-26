@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         IconPaths.load(this)
         loadLearned(this)
+        Model.warmSmall()
         state = androidx.lifecycle.ViewModelProvider(this)[Holder::class.java].state
         setContent { HishabApp(state) }
     }
@@ -233,6 +234,8 @@ private fun Shell(app: AppState) {
             }
             Box(Modifier.fillMaxWidth().weight(1f), Alignment.BottomCenter) {
             Backdrop(app.route)
+            // the sky holds still while something covers it, leaving the frame time to the panel
+            CompositionLocalProvider(LocalSkyPaused provides (app.sheet != null || app.menuOpen || app.confirm != null)) {
             holder.SaveableStateProvider(app.route) {
                 Column(Modifier.fillMaxSize().enter(app.route, y = 10.dp, millis = 440).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     when (app.route) {
@@ -249,6 +252,7 @@ private fun Shell(app: AppState) {
                     Spacer(Modifier.height(32.dp))
                     Spacer(Modifier.navigationBarsPadding().height(78.dp))
                 }
+            }
             }
             Box(Modifier.align(Alignment.BottomCenter)) { Dock(app) }
             }
@@ -268,7 +272,10 @@ private fun Shell(app: AppState) {
                     Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(pal.line))
                 }
                 key(sheet) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Munshi scrolls only the conversation, so it gets the whole height
+                    if (sheet == Sheet.Munshi) Column(Modifier.weight(1f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SheetBody(app, sheet) { name, mime, text -> share(context, app, name, mime, text) }
+                    } else Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SheetBody(app, sheet) { name, mime, text -> share(context, app, name, mime, text) }
                     }
                 }

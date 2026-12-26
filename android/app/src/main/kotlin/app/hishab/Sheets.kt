@@ -14,7 +14,7 @@ import app.hishab.core.*
 private fun money(v: Long) = Money.format(v)
 
 @Composable
-fun SheetBody(app: AppState, sheet: Sheet, share: (String, String, String) -> Unit) {
+fun ColumnScope.SheetBody(app: AppState, sheet: Sheet, share: (String, String, String) -> Unit) {
     when (sheet) {
         is Sheet.Entry -> EntrySheet(app, sheet)
         is Sheet.Pay -> PaySheet(app, sheet.txId)

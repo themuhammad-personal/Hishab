@@ -48,6 +48,20 @@ class AppTest {
         assertEquals(25000L, rule.activity.state.ledger.transactions.last().amount)
     }
 
+    @Test fun munshiKeepsTheWritingBoxInReach() {
+        val box = "মুনশিকে বলুন — যেমন: বাজারে ৫০০ টাকা খরচ"
+        rule.onNodeWithContentDescription("মুনশি").performClick()
+        repeat(4) {
+            rule.onNodeWithContentDescription(box).performTextInput("এই মাসে কত খরচ হলো")
+            rule.onNodeWithContentDescription("পাঠান").performClick()
+            rule.waitForIdle()
+        }
+        // however long the talk grows, no scrolling is needed to write the next line
+        rule.onNodeWithContentDescription(box).assertIsDisplayed()
+        rule.onNodeWithContentDescription("পাঠান").assertIsDisplayed()
+        shot("23-munshi-long-talk")
+    }
+
     @Test fun writeExpenseAndVisitEveryPage() {
         shot("01-home-empty")
         rule.onNodeWithContentDescription("নতুন হিসাব").performClick()

@@ -420,6 +420,9 @@ object SkyClock {
     }
 }
 
+/** True while a panel covers the page. */
+val LocalSkyPaused = compositionLocalOf { false }
+
 /** The top of the home page: greeting and date written on the live sky. */
 @Composable
 fun Scene(moment: Environment.Moment) {
@@ -428,7 +431,7 @@ fun Scene(moment: Environment.Moment) {
     val motion = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
     var elapsed by remember { mutableFloatStateOf(0f) }
     val ripples = remember { mutableListOf<Ripple>() }
-    if (motion) LaunchedEffect(Unit) {
+    if (motion && !LocalSkyPaused.current) LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             withInfiniteAnimationFrameNanos { now ->
