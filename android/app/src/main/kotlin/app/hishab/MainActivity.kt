@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -246,10 +247,11 @@ private fun Shell(app: AppState) {
                         else -> HomePage(app)
                     }
                     Spacer(Modifier.height(32.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(78.dp))
                 }
             }
+            Box(Modifier.align(Alignment.BottomCenter)) { Dock(app) }
             }
-            Dock(app)
         }
 
         app.sheet?.let { sheet ->
@@ -313,21 +315,23 @@ private fun Shell(app: AppState) {
 @Composable
 private fun Dock(app: AppState) {
     Row(Modifier.fillMaxWidth().enter(Unit, y = 90.dp, millis = 500, delayMillis = 100, fade = false).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // the lacquered tray with the three daily places, then the add coin and Munshi's seal
-        Row(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(Color(0xFF173640)).padding(5.dp)) {
+        // the lacquered tray with the three daily places and the add coin; Munshi's seal beside it
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 350
+        val (addLabel, sheet) = contextAdd(app)
+        Row(Modifier.weight(1f).height(62.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(Color(0xF2173640)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(NAV[0], NAV[1], NAV[2]).forEach { (route, name, icon) ->
                 val on = app.route == route
-                Row((if (on) Modifier.padding(horizontal = 2.dp) else Modifier.weight(1f)).heightIn(min = 48.dp).clip(RoundedCornerShape(22.dp))
-                    .background(if (on) Color(0xFFEBC56E) else Color.Transparent).clickable { app.route = route }.semantics { contentDescription = label(name) }.padding(horizontal = if (on) 14.dp else 0.dp),
+                Row(Modifier.height(50.dp).widthIn(min = 46.dp).clip(CircleShape).background(if (on) Color(0xFFEBC56E) else Color.Transparent)
+                    .clickable { app.route = route }.semantics { contentDescription = label(name) }.padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Icon(icon, 21.dp, if (on) Color(0xFF2A1C02) else Color(0xA8F0F6F4))
-                    if (on) { Spacer(Modifier.width(6.dp)); T(label(name), 13.sp, Color(0xFF2A1C02), true, lines = 1) }
+                    if (on && wide) { Spacer(Modifier.width(6.dp)); T(label(name), 13.5.sp, Color(0xFF2A1C02), true, lines = 1) }
                 }
             }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.padding(end = 4.dp).size(44.dp).clip(CircleShape).clickable { app.sheet = sheet }
+                .semantics { contentDescription = addLabel }, Alignment.Center) { Art("coin", Modifier.fillMaxSize()) }
         }
-        val (addLabel, sheet) = contextAdd(app)
-        Box(Modifier.padding(start = 8.dp).size(56.dp).clip(CircleShape).clickable { app.sheet = sheet }
-            .semantics { contentDescription = addLabel }, Alignment.Center) { Art("coin", Modifier.fillMaxSize()) }
         Box(Modifier.padding(start = 8.dp).size(62.dp).clip(CircleShape).clickable { app.sheet = Sheet.Munshi }
             .semantics { contentDescription = tb("মুনশি", "Munshi") }, Alignment.Center) { Art("seal", Modifier.fillMaxSize()) }
     }
@@ -340,7 +344,7 @@ private fun Sidebar(app: AppState) {
     Column(Modifier.width(300.dp).fillMaxHeight().enter(Unit, x = (-312).dp, millis = 320, fade = false).background(pal.solid).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                T(tb("হিসাব", "Hishab"), 34.sp, pal.primary, font = displayFont)
+                T(tb("হিসাব", "Hishab"), 34.sp, pal.primary, font = wordmarkFont)
                 T(Dates.formatLong(Dates.today()), 12.5.sp, pal.muted)
                 T(Dates.banglaDate(Dates.today()), 12.5.sp, pal.muted)
             }

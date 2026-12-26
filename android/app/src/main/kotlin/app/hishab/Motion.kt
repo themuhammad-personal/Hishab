@@ -77,7 +77,7 @@ fun Wordmark(size: TextUnit) {
                     val s = lerpKeys(p, 0f to 1f, 0.035f to 0.72f, 0.21f to 0.72f, 0.255f to 1.025f, 0.28f to 1f, 1f to 1f)
                     scaleX = s
                     scaleY = s
-                }) { T(glyph, size, pal.primary, font = displayFont, lines = 1) }
+                }) { T(glyph, size, pal.primary, font = wordmarkFont, lines = 1) }
                 Box(Modifier.graphicsLayer {
                     val p = phase()
                     alpha = lerpKeys(p, 0f to 0f, 0.007f to 0f, 0.052f to 1f, 0.205f to 1f, 0.25f to 0f, 1f to 0f)

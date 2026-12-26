@@ -60,8 +60,11 @@ fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColo
 val Hind = FontFamily(Font(R.font.hind_regular, FontWeight.Normal), Font(R.font.hind_semibold, FontWeight.SemiBold))
 val Figures = FontFamily(Font(R.font.figures_regular, FontWeight.Normal), Font(R.font.figures_semibold, FontWeight.SemiBold))
 val Brush_ = FontFamily(Font(R.font.kothakoli))
+val Hadi = FontFamily(Font(R.font.hadi_rounded))
 val Cormorant = FontFamily(Font(R.font.cormorant_semibold, FontWeight.SemiBold))
-val displayFont get() = if (I18n.isEn) Cormorant else Brush_
+/** the web's --font-display; Kothakoli is only the wordmark's hand */
+val displayFont get() = if (I18n.isEn) Cormorant else Hadi
+val wordmarkFont get() = if (I18n.isEn) Cormorant else Brush_
 
 @Composable
 fun T(text: String, size: TextUnit = 15.sp, color: Color = pal.ink, bold: Boolean = false, modifier: Modifier = Modifier,
