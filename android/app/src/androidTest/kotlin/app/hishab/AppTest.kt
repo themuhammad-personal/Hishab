@@ -55,7 +55,7 @@ class AppTest {
         rule.runOnUiThread {
             val app = rule.activity.state
             app.commit(app.ledger.copy(transactions = app.ledger.transactions + Tx("reminder-test", "expense", "চাল", 50000,
-                app.ledger.categories.first().id, date = today, dueDirection = "payable", dueDate = Dates.addDays(today, 3), createdAt = 1, updatedAt = 1)))
+                app.ledger.categories.first { it.kind == "expense" }.id, date = today, dueDirection = "payable", dueDate = Dates.addDays(today, 3), createdAt = 1, updatedAt = 1)))
         }
         rule.waitUntil(10_000) { ctx.getSharedPreferences("hishab", 0).getStringSet("alarms", null).orEmpty().any { it.startsWith("reminder-test/") } }
         DueReminders.show(ctx, "reminder-test")

@@ -10,7 +10,7 @@ class RemindersTest {
     private fun at(s: String) = LocalDateTime.parse(s).atZone(zone).toInstant().toEpochMilli()
     private val empty = Defaults.emptyLedger(1)
     private fun due(dueDate: String?, deletedAt: Long? = null) = empty.copy(transactions = listOf(
-        Tx("t1", "expense", "চাল", 50000, empty.categories.first().id, date = "2026-12-01", dueDirection = "payable",
+        Tx("t1", "expense", "চাল", 50000, empty.categories.first { it.kind == "expense" }.id, date = "2026-12-01", dueDirection = "payable",
             dueDate = dueDate, createdAt = 1, updatedAt = 1, deletedAt = deletedAt)))
 
     @Test fun dayBeforeAndOnTheDay() {
