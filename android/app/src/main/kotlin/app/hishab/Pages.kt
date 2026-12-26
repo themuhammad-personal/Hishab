@@ -91,10 +91,22 @@ fun HomePage(app: AppState) {
     val s = Accounting.monthSummary(d, app.month)
     val today = Dates.today()
 
-    T(Dates.greeting(java.time.LocalTime.now().hour), 26.sp, font = displayFont, modifier = Modifier.padding(top = 8.dp))
-    T("${Dates.formatLong(today)} · ${Dates.banglaDate(today)}", 13.sp, pal.muted)
-    // the money in hand lives in a leather wallet
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF5A3720)).padding(20.dp)) {
+    // 1. the live sky over the water, painted for this hour and weather; greeting in light ink by night
+    val moment = rememberMoment()
+    val nightInk = moment.light.night + moment.light.dusk * 0.72 > 0.5
+    val skyInk = if (nightInk) Color(0xFFF6F2E9) else Color(0xFF1B2A33)
+    Box(Modifier.fillMaxWidth().height(272.dp)) {
+        LiveSky(moment, Modifier.fillMaxSize(), app.reduceMotion)
+        Column(Modifier.align(Alignment.TopStart).padding(top = 24.dp, start = 16.dp)) {
+            T(Dates.greeting(java.time.LocalTime.now().hour), 34.sp, skyInk, font = displayFont)
+            T(Dates.formatLong(today), 14.sp, skyInk.copy(alpha = 0.86f))
+            T(Dates.banglaDate(today), 12.5.sp, skyInk.copy(alpha = 0.78f))
+        }
+    }
+    // 2. the money in hand lives in a stitched leather wallet with notes peeking from its mouth
+    Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        LeatherWallet(Modifier.fillMaxWidth().height(224.dp), Color(0xFF5A3720))
+        Column(Modifier.fillMaxWidth().padding(top = 78.dp, start = 20.dp, end = 20.dp, bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth()) {
             T(tb("হাতে আছে", "In hand"), 13.5.sp, Color(0xFFF6E7CF), true, Modifier.weight(1f))
             T(tb("${num(wallets.size)}টি ওয়ালেট · বাকি ধরা নেই", "${num(wallets.size)} wallets · dues not counted"), 11.5.sp, Color(0xCCF6E7CF))
@@ -108,6 +120,8 @@ fun HomePage(app: AppState) {
                 }
             }
         }
+        }
+    }
     }
 
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -686,6 +700,13 @@ fun SettingsPage(app: AppState, files: Files) {
         Segmented(listOf("bn" to "১২৩", "en" to "123"), app.digits) { app.changeSettings(digits = it) }
         Spacer(Modifier.height(12.dp)); T(tb("থিম", "Theme"), 14.sp, bold = true); Spacer(Modifier.height(6.dp))
         Segmented(listOf("time" to tb("সময়", "Time"), "light" to tb("আলো", "Light"), "dark" to tb("অন্ধকার", "Dark"), "system" to tb("ফোনের", "System")), app.theme) { app.changeSettings(theme = it) }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(pal.surface2)
+            .clickable { app.setReduceMotion(!app.reduceMotion) }.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            T(tb("অ্যানিমেশন কমান", "Reduce motion"), 14.sp, bold = true, modifier = Modifier.weight(1f))
+            Chip(if (app.reduceMotion) tb("চালু", "On") else tb("বন্ধ", "Off"), app.reduceMotion) { app.setReduceMotion(!app.reduceMotion) }
+        }
     }
     val copies = app.dailyCopies()
     if (copies.isNotEmpty()) {

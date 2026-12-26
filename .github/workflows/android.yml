@@ -16,9 +16,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
       - name: Unit tests (web parity)
-        run: gradle :core:test --stacktrace
+        run: |
+          for i in 1 2 3 4; do
+            gradle :core:test --stacktrace && exit 0
+            echo "Gradle/Maven transient failure (attempt $i); retrying..."
+            sleep $((i * 20))
+          done
+          exit 1
       - name: Build APK
-        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+        run: |
+          for i in 1 2 3 4; do
+            gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace && exit 0
+            echo "Gradle/Maven transient failure (attempt $i); retrying..."
+            sleep $((i * 20))
+          done
+          exit 1
       - name: APK must not be able to reach the network
         run: |
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
@@ -45,7 +57,13 @@ jobs:
           arch: x86_64
           working-directory: android
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: gradle :app:connectedDebugAndroidTest --stacktrace
+          script: |
+            for i in 1 2 3 4; do
+              gradle :app:connectedDebugAndroidTest --stacktrace && exit 0
+              echo "Gradle/Maven transient failure (attempt $i); retrying..."
+              sleep $((i * 20))
+            done
+            exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: emulator-screenshots, path: android/app/build/outputs/connected_android_test_additional_output, if-no-files-found: warn }

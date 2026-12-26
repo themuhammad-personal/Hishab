@@ -36,8 +36,21 @@ data class Palette(
     val dark: Boolean, val paper: Color, val solid: Color, val surface2: Color, val ink: Color, val muted: Color, val line: Color,
     val primary: Color, val onPrimary: Color, val leaf: Color, val gold: Color, val goldSoft: Color, val goldInk: Color,
     val rose: Color, val roseSoft: Color, val blue: Color, val wash: List<Color>,
+    val env: Environment.EnvPalette = defaultEnv,
 )
 private fun c(v: Long) = Color(0xFF000000 or v)
+private val defaultEnv: Environment.EnvPalette =
+    Environment.paletteFor(Environment.measure(Environment.at(2026, 6, 21, 12), "clear"), "light", false)
+
+/** Builds the Compose palette from the live environment's CSS variables, so every screen
+ *  follows the hour and the weather exactly as the web app does. */
+fun paletteFrom(e: Environment.EnvPalette): Palette {
+    fun v(k: String) = hex(e.vars[k] ?: "#000000")
+    return Palette(e.dark, v("paper"), v("solid"), v("surface2"), v("ink"), v("muted"), v("line"),
+        v("primary"), v("onprimary"), v("leaf"), v("gold"), v("goldsoft"), v("goldink"),
+        v("rose"), v("rosesoft"), v("blue"),
+        listOf(v("w1"), v("w2"), v("w3"), v("w4"), v("w5"), v("w6")), e)
+}
 val Light = Palette(false, c(0xf6f2e9), c(0xfffdf8), c(0xebe5d7), c(0x1b2a33), c(0x58666c), c(0xdcd4c2), c(0x0f5a6b), Color.White,
     c(0x2c7548), c(0xbd7f16), c(0xf5e5bd), c(0x6c4706), c(0xb53b2c), c(0xf7ddd3), c(0x2c5f94),
     listOf(c(0x1b7184), c(0xd19a2e), c(0xa65a33), c(0x5a8f4a), c(0x2e4a7d), c(0xc2452f)))
@@ -106,7 +119,7 @@ fun Dab(icon: String, color: Color, size: Dp = 44.dp) {
 @Composable
 fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, color: Color = pal.solid, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(22.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(color).border(1.dp, pal.line, shape)
+    Column(modifier.fillMaxWidth().clip(shape).background(color).paperTooth().border(1.dp, pal.line, shape)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(16.dp), content = content)
 }
 

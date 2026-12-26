@@ -20,6 +20,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.animation.core.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,9 +59,10 @@ class MainActivity : ComponentActivity() {
 fun HishabApp(app: AppState) {
     val activity = LocalContext.current as ComponentActivity
     val systemDark = isSystemInDarkTheme()
-    val hour = java.time.LocalTime.now().hour
-    val dark = when (app.theme) { "dark" -> true; "light" -> false; "system" -> systemDark; else -> hour >= 19 || hour < 5 }
-    val palette = if (dark) Dark else Light
+    val moment = rememberMoment()
+    val env = Environment.paletteFor(moment.light, app.theme, systemDark)
+    val dark = env.dark
+    val palette = paletteFrom(env)
     LaunchedEffect(dark) {
         val bar = if (dark) SystemBarStyle.dark(palette.paper.toArgb()) else SystemBarStyle.light(palette.paper.toArgb(), palette.paper.toArgb())
         activity.enableEdgeToEdge(bar, bar)
@@ -206,8 +208,7 @@ private fun Shell(app: AppState) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBtn("menu", tb("প্রধান মেনু", "Main menu")) { app.menuOpen = true }
                 Row(Modifier.weight(1f).clickable { app.route = "home" }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Art("logo", Modifier.size(32.dp)); Spacer(Modifier.width(8.dp))
-                    T(tb("হিসাব", "Hishab"), 30.sp, pal.primary, font = displayFont)
+                    MastheadBrand()
                 }
                 IconBtn("device", tr("ডেটা শুধু এই ডিভাইসে সংরক্ষিত")) { app.route = "settings" }
             }
@@ -286,6 +287,32 @@ private fun Shell(app: AppState) {
     }
 }
 
+/** The web's masthead ink–mark–glint brand animation: letters give way to hishab's own objects. */
+@Composable
+private fun MastheadBrand() {
+    val infinite = rememberInfiniteTransition(label = "brand")
+    val phase by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "phase")
+    val step = (phase * 9).toInt() % 9
+    val slot = step % 3
+    val glint = step % 3 == 2
+    val chars = if (I18n.isEn) listOf("H", "i", "s", "h", "a", "b") else listOf("হি", "সা", "ব")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        chars.forEachIndexed { i, ch ->
+            val active = i == slot
+            Box(Modifier.size(if (active) 34.dp else 30.dp), Alignment.Center) {
+                if (active) {
+                    when (i) {
+                        0 -> Coin(30.dp, pal.gold, "৳")
+                        1 -> LeatherWallet(Modifier.size(30.dp), Color(0xff0f5a6b))
+                        else -> KheroCover(Modifier.size(30.dp), Color(0xffa65a33))
+                    }
+                    if (glint) Glint(14.dp, 0.85f)
+                } else T(ch, 28.sp, pal.primary, font = displayFont)
+            }
+        }
+    }
+}
+
 @Composable
 private fun Dock(app: AppState) {
     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -302,8 +329,10 @@ private fun Dock(app: AppState) {
             }
         }
         val (addLabel, sheet) = contextAdd(app)
-        Box(Modifier.padding(start = 8.dp).size(56.dp).clip(CircleShape).clickable { app.sheet = sheet }
-            .semantics { contentDescription = addLabel }, Alignment.Center) { Art("coin", Modifier.fillMaxSize()) }
+        var coinTap by remember { mutableLongStateOf(0L) }
+        Box(Modifier.padding(start = 8.dp).size(56.dp).clip(CircleShape)
+            .clickable { coinTap = System.nanoTime(); app.sheet = sheet }
+            .semantics { contentDescription = addLabel }, Alignment.Center) { AnimatedCoin(54.dp, coinTap) }
         Box(Modifier.padding(start = 8.dp).size(62.dp).clip(CircleShape).clickable { app.sheet = Sheet.Munshi }
             .semantics { contentDescription = tb("মুনশি", "Munshi") }, Alignment.Center) { Art("seal", Modifier.fillMaxSize()) }
     }

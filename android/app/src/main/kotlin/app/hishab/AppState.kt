@@ -40,6 +40,7 @@ class AppState(context: Context) {
     var theme by mutableStateOf(prefs.getString("theme", "time")!!); private set
     var digits by mutableStateOf(prefs.getString("digits", "bn")!!); private set
     var lang by mutableStateOf(prefs.getString("lang", "bn")!!); private set
+    var reduceMotion by mutableStateOf(prefs.getBoolean("reduceMotion", false)); private set
     var lastBackupAt by mutableLongStateOf(prefs.getLong("lastBackup", 0)); private set
     var lastWallet: String? get() = prefs.getString("lastWallet", null); set(v) { prefs.edit().putString("lastWallet", v).apply() }
     var route by mutableStateOf("home")
@@ -90,6 +91,8 @@ class AppState(context: Context) {
         this.theme = theme; this.digits = digits; this.lang = lang
         prefs.edit().putString("theme", theme).putString("digits", digits).putString("lang", lang).apply()
     }
+
+    fun setReduceMotion(on: Boolean) { reduceMotion = on; prefs.edit().putBoolean("reduceMotion", on).apply() }
 
     fun markBackedUp() { lastBackupAt = System.currentTimeMillis(); prefs.edit().putLong("lastBackup", lastBackupAt).apply() }
 
