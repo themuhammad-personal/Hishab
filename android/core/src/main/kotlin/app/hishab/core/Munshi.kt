@@ -39,13 +39,13 @@ object Munshi {
     }
     private val MULT: List<Pair<String, Long>> = listOf("হাজার" to 1000L, "hajar" to 1000L, "hazar" to 1000L, "thousand" to 1000L,
         "লাখ" to 100000L, "লক্ষ" to 100000L, "lakh" to 100000L, "lac" to 100000L, "কোটি" to 10000000L, "koti" to 10000000L, "crore" to 10000000L,
-        "শত" to 100L, "শো" to 100L, "শ" to 100L, "hundred" to 100L, "sho" to 100L, "so" to 100L).map { n(it.first) to it.second }
+        "শত" to 100L, "শো" to 100L, "শ" to 100L, "hundred" to 100L, "sho" to 100L, "so" to 100L, "shoo" to 100L, "shoto" to 100L).map { n(it.first) to it.second }
     private val MULT_WORD = MULT.toMap() + mapOf("k" to 1000L)
     private val MODIFIER = mapOf(n("সাড়ে") to "0.5", n("সাড়ে") to "0.5", "sare" to "0.5", "share" to "0.5", "sharey" to "0.5",
         n("পৌনে") to "-0.25", "poune" to "-0.25", n("সোয়া") to "0.25", "soa" to "0.25", "showa" to "0.25")
     private val MONEY_WORD = words("টাকা টাকার টাকায় টাকাই টাহা taka tk takar takay bdt ৳")
     private val QUANTITY_WORD = words("কেজি কেজির লিটার হালি ডজন টা টি টায় জন তারিখ তারিখে দিন মাস গ্রাম পিস kg kgs litre liter ta ti jon tarikh din mas gram pcs dozon hali")
-    private val FOREIGN = Regex(n("ডলার|dollar|\\busd\\b|\\$|ইউরো|\\beuro|€|পাউন্ড স্টার্লিং|পাউন্ড পাঠ|pound sterling|\\bgbp\\b|£|রিয়াল|রিয়েল|riyal|\\bsar\\b|রুপি|rupee|rupi|\\binr\\b|₹|দিরহাম|dirham|রিংগিত|ringgit|দিনার|\\bdinar|ইয়েন|\\byen\\b"), RegexOption.IGNORE_CASE)
+    private val FOREIGN = Regex(n("ডলার|dollar|\\busd\\b|\\$|ইউরো|\\beuro|€|পাউন্ড স্টার্লিং|পাউন্ড পাঠ|pound sterling|\\bpound\\b|\\bgbp\\b|£|রিয়াল|রিয়েল|riyal|\\bsar\\b|রুপি|rupee|rupi|\\binr\\b|₹|দিরহাম|dirham|রিংগিত|ringgit|দিনার|\\bdinar|ইয়েন|\\byen\\b"), RegexOption.IGNORE_CASE)
 
     /** Lower-case, ASCII digits, numbers split from attached words ("৫০০টাকা", "5k"). */
     fun tokens(input: String): List<String> {
@@ -113,16 +113,16 @@ object Munshi {
 
     private fun rx(p: String) = Regex(n(p))
     // Verb and negation patterns are matched against the space-joined tokens, padded with spaces.
-    private val NEG = rx(" (করিনি|করিনাই|করি নি|করি নাই|হয়নি|হয় নি|হয় নাই|হয়নাই|দিইনি|দেইনি|দিনি|দিই নি|দেই নি|দিই নাই|দেই নাই|দিলাম না|দেইনাই|লাগেনি|লাগে নি|লাগে নাই|কিনিনি|কিনি নি|কিনি নাই|কিনলাম না|খাইনি|পাইনি|পাই নি|পাই নাই|পাইনাই|পাঠাইনি|নেইনি|নিইনি|দেয়নি|দেয় নি|দেয় নাই|korini|kori ni|kori nai|korinai|hoyni|hoy ni|hoy nai|dei ni|deini|dei nai|dini|diini|dilam na|lageni|lage nai|kinini|kini nai|kinlam na|paini|pai ni|pai nai|dey nai|deyni) ")
+    private val NEG = rx(" (করিনি|করিনাই|করি নি|করি নাই|হয়নি|হয় নি|হয় নাই|হয়নাই|দিইনি|দেইনি|দিনি|দিই নি|দেই নি|দিই নাই|দেই নাই|দিলাম না|দেইনাই|লাগেনি|লাগে নি|লাগে নাই|কিনিনি|কিনি নি|কিনি নাই|কিনলাম না|খাইনি|পাইনি|পাই নি|পাই নাই|পাইনাই|পাঠাইনি|নেইনি|নিইনি|দেয়নি|দেয় নি|দেয় নাই|korini|kori ni|kori nai|korinai|hoyni|hoy ni|hoy nai|dei ni|deini|dei nai|dini|diini|dilam na|lageni|lage nai|kinini|kini nai|kinlam na|paini|pai ni|pai nai|dey nai|deyni|pailam na|pelam na|paelam na|peyechi ni|পেলাম না|পাইলাম না|পেলাম নাই|পাইলাম নাই) ")
     private val DONT = rx("(লিখো না|লিখবে না|লিখবেন না|যোগ করো না|যোগ কোরো না|যোগ করবেন না|রেখো না|likho na|add koro na|add korona|jog koro na|save koro na|don't|do not)")
     private val BOUGHT = rx("(কিনলাম|কিনেছি|কিনছি|কিনে|নিলাম|নিয়েছি|খেলাম|খেয়েছি|kinlam|kinechi|kinsi|nilam|khelam)")
-    private val DUE = rx("(বাকি|বাকী|ধার|হাওলাত|পাওনা|দেনা|ঋণ|কর্জ|bakee|baki|dhar |dhare|haolat|hawlat|paona|paowna|dena )")
-    private val RECEIVABLE = rx(" (পাব|পাবো|পাওনা|পাইবো|পামু|pabo|pab|paona|paowna|pamu) |(ধার|হাওলাত|কর্জ) (দিলাম|দিয়েছি|দিছি|দিলুম)|(dhar|haolat) (dilam|diyechi|disi|dichi)|বাকিতে (বিক্রি|বেচ|দিলাম)|baki(te)? (bikri|bech|dilam)|আমার কাছ থেকে .*(ধার|বাকি)|amar kach theke .*(dhar|baki)")
-    private val PAYABLE = rx(" (পাবে|পাইবে|পাবেন|দেব|দেবো|দিব|দিবো|দিমু|pabe|paben|debo|dibo|dimu) |(দিতে হবে|dite hobe|dite hbe)|(ধার|হাওলাত|কর্জ) (নিলাম|নিয়েছি|নিছি|করলাম|করেছি|আনলাম)|(dhar|haolat) (nilam|niyechi|nisi|korlam|anlam)")
-    private val SETTLE = rx("(শোধ|পরিশোধ|ফেরত|shodh|shod |porishodh|ferot|ferat|মিটিয়ে|mitiye)")
+    private val DUE = rx("(বাকি|বাকী|ধার|হাওলাত|পাওনা|দেনা|ঋণ|কর্জ|bakee|baki|dhar |dhare|haolat|hawlat|paona|paowna|dena |karz|karj|kharz)")
+    private val RECEIVABLE = rx(" (পাব|পাবো|পাওনা|পাইবো|পামু|pabo|pab|paona|paowna|pamu) |(ধার|হাওলাত|কর্জ) (দিলাম|দিয়েছি|দিছি|দিলুম)|(dhar|haolat) (dilam|diyechi|disi|dichi)|বাকিতে (বিক্রি|বেচ|দিলাম)|baki(te)? (bikri|bech|dilam)|আমার কাছ থেকে .*(ধার|বাকি)|amar kach theke .*(dhar|baki)| (বাকি|baki) (নিল|nil|nilo) |বাকিতে .*(বিক্রি|বেচ)|baki(te)? .*(bikri|bech)")
+    private val PAYABLE = rx(" (পাবে|পাইবে|পাবেন|দেব|দেবো|দিব|দিবো|দিমু|pabe|paben|debo|dibo|dimu) |(দিতে হবে|dite hobe|dite hbe)|(ধার|হাওলাত|কর্জ) (নিলাম|নিয়েছি|নিছি|করলাম|করেছি|আনলাম)|(dhar|haolat) (nilam|niyechi|nisi|korlam|anlam)|(karz|karj|kharz) (korlam|nilam|niyechi|korechi)")
+    private val SETTLE = rx("(শোধ|পরিশোধ|ফেরত|shodh|shod |porishodh|ferot|ferat|মিটিয়ে|mitiye|sodh|fere |ফিরিয়ে|বাকির টাকা দিয়ে|bakir taka diye)")
     private val GIVE = rx(" (দিলাম|দিয়েছি|দিছি|দিয়ে দিলাম|দিলুম|পাঠালাম|পাঠাইলাম|পাঠিয়েছি|করলাম খরচ|dilam|diyechi|diyesi|disi|dichi|pathalam|pathaisi|pathiyechi) ")
-    private val GOT = rx("(পেলাম|পেয়েছি|পাইলাম|পাইছি|পেয়ে গেলাম|পেইছি| এলো |এসেছে|আসলো|আসছে|ঢুকলো|ঢুকছে|ঢুকেছে|জমা হলো|বিক্রি|বেচলাম|বেচে|pelam|peyechi|pailam|paisi|paichi| elo |esheche|aslo|asche|dhuklo|dhukse|bikri|bechlam|beche |received)")
-    private val TO_ME = rx("(আমাকে|আমারে|amake|amare) .*(দিল|দিলো|দিলেন|দিয়েছে|দিছে|পাঠাল|পাঠালো|পাঠিয়েছে|পাঠাইছে|dilo|dilen|diyeche|dise|pathalo|pathiyeche|pathaise)|(পাঠিয়েছে|পাঠাইছে|পাঠালো|pathiyeche|pathaise|pathalo) |(থেকে|theke) .*(দিল|দিলো|দিয়েছে|dilo|diyeche) ")
+    private val GOT = rx("(পেলাম|পেয়েছি|পাইলাম|পাইছি|পেয়ে গেলাম|পেইছি| এলো |এসেছে|আসলো|আসছে|ঢুকলো|ঢুকছে|ঢুকেছে|জমা হলো|বিক্রি|বেচলাম|বেচে|pelam|peyechi|pailam|paisi|paichi|paelam|paelm|peyesi| elo |esheche|aslo|asche|dhuklo|dhukse|bikri|bechlam|beche |received|(কাছ থেকে|কাছে থেকে|kach theke|kache theke) .*(নিলাম|নিলুম|nilam|nilum))")
+    private val TO_ME = rx("(আমাকে|আমারে|amake|amare) .*(দিল|দিলো|দিলেন|দিয়েছে|দিছে|পাঠাল|পাঠালো|পাঠিয়েছে|পাঠাইছে|dilo|dilen|diyeche|dise|pathalo|pathiyeche|pathaise)|(পাঠিয়েছে|পাঠাইছে|পাঠালো|pathiyeche|pathaise|pathalo) |(থেকে|theke) .*(দিল|দিলো|দিয়েছে|dilo|diyeche) | (দিল|দিলো|দিলেন|dilo|dilen) | (পাঠাল|পাঠালেন|pathal|pathalen) ")
     private val SPEND = rx("(খরচ|বাজার করলাম|bazar korlam|কিনলাম|কিনেছি|খেলাম|খেয়েছি|লাগলো|লাগল|লেগেছে|গেলো|গেল |গেছে|khoroch|khorcha|kharoch|kinlam|kinechi|khelam|laglo|lagse|gelo|geche|spent)")
     private val EARN_NOUN = rx("(আয়|ইনকাম|বেতন|মাইনে|উপার্জন|উপহার পেল|income|salary|beton|betan| ay )")
 
@@ -224,7 +224,7 @@ object Munshi {
         val title = titleFor(tok, all)
 
         if (due) {
-            val receivable = has("(কাছ|কাছে|kache|kach) .* (পাই|pai) ") || !unpaidPurchase && RECEIVABLE.containsMatchIn(p) && !has(" (পাবে|pabe) ") ||
+            val receivable = has("(কাছ|কাছে|kache|kach) .* (পাই|pai) ") || has("(আমার|amar) .*(কাছ|কাছে|kache|kach) .*(পাবে|পাবো|pabe|pabo)") || !unpaidPurchase && RECEIVABLE.containsMatchIn(p) && !has(" (পাবে|pabe) ") ||
                 !unpaidPurchase && !PAYABLE.containsMatchIn(p) && has("পাওনা|paona")
             val kind = if (receivable) "income" else "expense"
             // a loan never asks for a category
@@ -250,7 +250,7 @@ object Munshi {
         val d = Derived(l)
         val money = { v: Long -> Money.format(v) }
         // shopping list
-        if (!has("বাকি|baki|লেনদেন|lenden") && has("তালিকা|ফর্দ|talika|talikay|shopping list|fordo|kinte hobe|কিনতে হবে|list e ")) {
+        if (!has("বাকি|baki|লেনদেন|lenden") && has("তালিকা|ফর্দ|talika|talikay|shopping list|fordo|kinte hobe|কিনতে হবে|list e |লিস্ট")) {
             val bare = p.replace(rx("এর | টা | টি "), " ")
             val existing = l.todos.filter { !it.deleted && !it.done }.firstOrNull { bare.contains(n(it.title).lowercase()) }
             val qty = all.firstOrNull { it.quantity }
@@ -260,7 +260,7 @@ object Munshi {
             if (existing != null && (price != null || qty != null || priority != null) && has("করো|কর |koro|kor |বদল|bodlao|দাম|dam "))
                 return Draft("todo-edit", price, existing.title, target = existing.id, qtyMilli = qty?.let { it.poisha * 10 }, unit = unit, priority = priority)
             if (has("দেখাও|দেখান|খোল|dekhao|kholo|open")) return Draft("navigate", target = "shopping")
-            val skip = words("তালিকা তালিকায় তালিকাতে ফর্দ ফর্দে যোগ করো কর রাখো কিনতে হবে দাম টাকা shopping list e talikay fordo jog koro add rakho kinte hobe dam taka tk জরুরি joruri urgent")
+            val skip = words("লিস্ট লিস্টে লিস্টের শপিং তালিকা তালিকায় তালিকাতে ফর্দ ফর্দে যোগ করো কর রাখো কিনতে হবে দাম টাকা shopping list e talikay fordo jog koro add rakho kinte hobe dam taka tk জরুরি joruri urgent")
             val used = all.flatMap { it.start until it.end + if (it.quantity) 1 else 0 }.toSet()
             val name = tok.filterIndexed { i, t -> i !in used && t !in skip }.joinToString(" ").take(80)
             if (name.isNotEmpty()) return Draft("todo", price, name, categoryId = (categoryFor(p, "expense", l) ?: fallback(l, "expense")).id,
@@ -302,7 +302,7 @@ object Munshi {
         // navigation
         if (has("দেখাও|দেখান|খোলো|খুলুন|যাও|dekhao|dekhan|kholo|khulo|jao|open|show")) {
             val route = listOf("reports" to "রিপোর্ট|report", "dues" to "বাকি|baki|due", "wallets" to "ওয়ালেট|wallet", "shopping" to "কেনার|shopping",
-                "budget" to "বাজেট|budget", "categories" to "ক্যাটাগরি|category|categories", "settings" to "সেটিং|setting",
+                "budget" to "বাজেট|budget|bajet", "categories" to "ক্যাটাগরি|category|categories", "settings" to "সেটিং|setting",
                 "transactions" to "লেনদেন|lenden|transaction", "home" to "হোম|home").firstOrNull { has(it.second) }?.first
             if (route != null) return Draft("navigate", target = route)
         }
