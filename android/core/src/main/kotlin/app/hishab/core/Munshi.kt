@@ -224,7 +224,7 @@ object Munshi {
         val title = titleFor(tok, all)
 
         if (due) {
-            val receivable = has("(কাছ|কাছে|kache|kach) .* (পাই|pai) ") || has("(আমার|amar) .*(কাছ|কাছে|kache|kach) .*(পাবে|পাবো|pabe|pabo)") || !unpaidPurchase && RECEIVABLE.containsMatchIn(p) && !has(" (পাবে|pabe) ") ||
+            val receivable = has("(কাছ|কাছে|kache|kach) .* (পাই|pai) ") || !unpaidPurchase && RECEIVABLE.containsMatchIn(p) && !has(" (পাবে|pabe) ") ||
                 !unpaidPurchase && !PAYABLE.containsMatchIn(p) && has("পাওনা|paona")
             val kind = if (receivable) "income" else "expense"
             // a loan never asks for a category
