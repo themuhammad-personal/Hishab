@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import app.hishab.core.*
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +47,21 @@ class AppTest {
         rule.onNodeWithText("খাতায় তুলুন").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(25000L, rule.activity.state.ledger.transactions.last().amount)
+    }
+
+    @Test fun dueReminderIsShown() {
+        val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val today = Dates.today()
+        rule.runOnUiThread {
+            val app = rule.activity.state
+            app.commit(app.ledger.copy(transactions = app.ledger.transactions + Tx("reminder-test", "expense", "চাল", 50000,
+                app.ledger.categories.first().id, date = today, dueDirection = "payable", dueDate = Dates.addDays(today, 3), createdAt = 1, updatedAt = 1)))
+        }
+        rule.waitUntil(10_000) { ctx.getSharedPreferences("hishab", 0).getStringSet("alarms", null).orEmpty().any { it.startsWith("reminder-test/") } }
+        DueReminders.show(ctx, "reminder-test")
+        val manager = ctx.getSystemService(android.app.NotificationManager::class.java)
+        rule.waitUntil(10_000) { manager.activeNotifications.any { it.tag == "reminder-test" } }
+        manager.cancelAll()
     }
 
     @Test fun munshiKeepsTheWritingBoxInReach() {

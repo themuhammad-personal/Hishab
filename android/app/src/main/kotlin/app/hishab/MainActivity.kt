@@ -52,7 +52,16 @@ class MainActivity : ComponentActivity() {
         loadLearned(this)
         Model.warmSmall()
         state = androidx.lifecycle.ViewModelProvider(this)[Holder::class.java].state
+        if (savedInstanceState == null) openFrom(intent)
         setContent { HishabApp(state) }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+    /** A tapped due reminder lands on the dues page. */
+    private fun openFrom(intent: Intent?) {
+        if (intent?.getStringExtra("route") == "dues") { state.sheet = null; state.open("dues") }
     }
     override fun onStop() {
         super.onStop()
@@ -198,6 +207,17 @@ private fun Shell(app: AppState) {
     val context = LocalContext.current
     val files = rememberFiles(app)
     val holder = rememberSaveableStateHolder()
+    // Android 13+ asks before an app may notify: ask once, when there is first something to remind about.
+    val asking = LocalContext.current
+    val askNotify = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    val hasReminder = remember(app.ledger) { Reminders.plan(app.ledger, System.currentTimeMillis()).isNotEmpty() }
+    LaunchedEffect(hasReminder) {
+        val prefs = asking.getSharedPreferences("hishab", 0)
+        if (hasReminder && android.os.Build.VERSION.SDK_INT >= 33 && !DueReminders.allowed(asking) && !prefs.getBoolean("askedNotify", false)) {
+            prefs.edit().putBoolean("askedNotify", true).apply()
+            askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     LaunchedEffect(app.fileAction) {
         when (app.fileAction) {
             "backup" -> files.saveBackup()

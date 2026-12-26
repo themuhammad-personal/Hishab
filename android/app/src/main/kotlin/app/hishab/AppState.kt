@@ -56,7 +56,7 @@ class AppState(context: Context) {
     init {
         I18n.lang = lang; Money.digits = digits
         val stored = file.load()
-        if (stored != null) put(stored) else persist()
+        if (stored != null) { put(stored); io.execute { runCatching { DueReminders.sync(app, stored) } } } else persist()
         if (app.filesDir.list().orEmpty().any { it.startsWith("ledger.unreadable") } && !prefs.getBoolean("toldUnreadable", false)) {
             prefs.edit().putBoolean("toldUnreadable", true).apply()
             show(tb("আগের খাতার ফাইল পড়া যায়নি; সেটি আলাদা করে রাখা আছে।", "The earlier ledger file could not be read; it has been kept aside."), true)
@@ -72,6 +72,7 @@ class AppState(context: Context) {
         val snapshot = ledger
         io.execute {
             val ok = runCatching { file.save(snapshot) }.isSuccess
+            if (ok) runCatching { DueReminders.sync(app, snapshot) }
             main.post { saveFailed = !ok }
         }
     }

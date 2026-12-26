@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: ['android/parity-scene-munshi']
+    branches: [main, 'android/**']
   workflow_dispatch:
 permissions:
   contents: read
