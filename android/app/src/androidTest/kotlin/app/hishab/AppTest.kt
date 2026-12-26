@@ -39,7 +39,7 @@ class AppTest {
         val before = rule.activity.state.ledger.transactions.size
         rule.onNodeWithContentDescription("মুনশি").performClick()
         rule.onNodeWithContentDescription("মুনশিকে বলুন — যেমন: বাজারে ৫০০ টাকা খরচ").performTextInput("আড়াইশ টাকার মাছ কিনলাম")
-        rule.onNodeWithContentDescription("send").performClick()
+        rule.onNodeWithContentDescription("পাঠান").performClick()
         rule.waitForIdle()
         assertEquals(before, rule.activity.state.ledger.transactions.size)
         shot("22-munshi-voucher")

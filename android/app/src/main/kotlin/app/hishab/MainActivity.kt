@@ -12,6 +12,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -255,6 +257,14 @@ private fun Shell(app: AppState) {
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().statusBarsPadding().padding(top = 24.dp).enter(app.sheet != null, y = 40.dp)
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(pal.paper).clickable(enabled = false) {}
                 .navigationBarsPadding().imePadding()) {
+                // the grab handle: drag it down to close, as on the web
+                var drag by remember(sheet) { mutableFloatStateOf(0f) }
+                val close = with(androidx.compose.ui.platform.LocalDensity.current) { 90.dp.toPx() }
+                Box(Modifier.fillMaxWidth().height(24.dp).pointerInput(sheet) {
+                    detectVerticalDragGestures(onDragEnd = { if (drag > close) app.sheet = null; drag = 0f }, onDragCancel = { drag = 0f }) { _, dy -> drag += dy }
+                }.semantics { contentDescription = tb("টেনে বন্ধ করুন", "Drag down to close") }, Alignment.Center) {
+                    Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(pal.line))
+                }
                 key(sheet) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SheetBody(app, sheet) { name, mime, text -> share(context, app, name, mime, text) }
