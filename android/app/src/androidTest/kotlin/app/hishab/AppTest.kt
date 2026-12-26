@@ -75,4 +75,21 @@ class AppTest {
         rule.waitForIdle()
         assertTrue(rule.activity.state.ledger.transactions.any { it.title == "চাল" })
     }
+
+    @Test fun skyFollowsHourAndWeather() {
+        // 2025-03-10, Dhaka local hours; the app reads the device zone, so shift by its offset
+        val zone = java.util.TimeZone.getDefault()
+        val midnight = 1741564800000L - zone.getOffset(1741564800000L)
+        try {
+            for ((name, hour, weather) in listOf(Triple("dawn", 6.3, "clear"), Triple("noon", 12.0, "fair"), Triple("dusk", 18.2, "clear"), Triple("night", 22.0, "clear"), Triple("rain", 15.0, "rain"), Triple("mist", 6.5, "mist"))) {
+                SkyClock.fixedMillis = midnight + (hour * 3_600_000).toLong()
+                SkyClock.fixedWeather = weather
+                rule.activityRule.scenario.recreate()
+                shot("30-sky-$name")
+            }
+        } finally {
+            SkyClock.fixedMillis = null
+            SkyClock.fixedWeather = null
+        }
+    }
 }

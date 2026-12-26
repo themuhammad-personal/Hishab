@@ -46,6 +46,13 @@ val Dark = Palette(true, c(0x0d151a), c(0x162128), c(0x20303a), c(0xebe6d9), c(0
     listOf(c(0x3b93a5), c(0xd5a443), c(0xb06a44), c(0x6c9c5a), c(0x5373b3), c(0xcf5b45)))
 
 val LocalPalette = staticCompositionLocalOf { Light }
+val LocalMoment = staticCompositionLocalOf<app.hishab.core.Environment.Moment> { error("no sky") }
+
+fun paletteOf(p: app.hishab.core.Environment.Palette): Palette {
+    fun h(k: String) = hex(p[k])
+    return Palette(p.dark, h("paper"), h("solid"), h("surface2"), h("ink"), h("muted"), h("line"), h("primary"), h("onprimary"), h("leaf"),
+        h("gold"), h("goldsoft"), h("goldink"), h("rose"), h("rosesoft"), h("blue"), listOf(h("w1"), h("w2"), h("w3"), h("w4"), h("w5"), h("w6")))
+}
 val pal: Palette @Composable get() = LocalPalette.current
 
 fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(Color.Gray)

@@ -1,5 +1,7 @@
 package app.hishab
 
+import androidx.compose.ui.layout.layout
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,10 +93,19 @@ fun HomePage(app: AppState) {
     val s = Accounting.monthSummary(d, app.month)
     val today = Dates.today()
 
-    T(Dates.greeting(java.time.LocalTime.now().hour), 26.sp, font = displayFont, modifier = Modifier.padding(top = 8.dp))
-    T("${Dates.formatLong(today)} · ${Dates.banglaDate(today)}", 13.sp, pal.muted)
+    // the sky runs edge to edge, past the page's own margins
+    Box(Modifier.layout { m, c ->
+        val extra = 16.dp.roundToPx()
+        val p = m.measure(c.copy(minWidth = c.maxWidth + extra * 2, maxWidth = c.maxWidth + extra * 2))
+        layout(c.maxWidth, p.height) { p.place(-extra, 0) }
+    }) { Scene(LocalMoment.current) }
     // the money in hand lives in a leather wallet
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF5A3720)).padding(20.dp)) {
+    Column(Modifier.fillMaxWidth().layout { m, c ->
+        // the wallet rides up over the water, as on the web (-mt-10)
+        val p = m.measure(c)
+        val lift = 40.dp.roundToPx()
+        layout(p.width, p.height - lift) { p.place(0, -lift) }
+    }.clip(RoundedCornerShape(26.dp)).background(Color(0xFF5A3720)).padding(20.dp)) {
         Row(Modifier.fillMaxWidth()) {
             T(tb("হাতে আছে", "In hand"), 13.5.sp, Color(0xFFF6E7CF), true, Modifier.weight(1f))
             T(tb("${num(wallets.size)}টি ওয়ালেট · বাকি ধরা নেই", "${num(wallets.size)} wallets · dues not counted"), 11.5.sp, Color(0xCCF6E7CF))

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.hishab.core.*
+import app.hishab.core.Environment
 
 /** Everything that touches a file: the system picker and share sheet replace the browser's downloads. */
 class Files(val saveBackup: () -> Unit, val shareBackup: () -> Unit, val openBackup: () -> Unit, val exportCsv: (String?) -> Unit, val openCsv: () -> Unit)
@@ -58,14 +59,17 @@ class MainActivity : ComponentActivity() {
 fun HishabApp(app: AppState) {
     val activity = LocalContext.current as ComponentActivity
     val systemDark = isSystemInDarkTheme()
-    val hour = java.time.LocalTime.now().hour
-    val dark = when (app.theme) { "dark" -> true; "light" -> false; "system" -> systemDark; else -> hour >= 19 || hour < 5 }
-    val palette = if (dark) Dark else Light
+    var moment by remember { mutableStateOf(SkyClock.measure()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(10_000); moment = SkyClock.measure() } }
+    // every colour follows the same light as the painted sky (web environment.ts paletteFor)
+    val colors = remember(moment, app.theme, systemDark) { Environment.paletteFor(moment.light, app.theme, systemDark) }
+    val palette = paletteOf(colors)
+    val dark = colors.dark
     LaunchedEffect(dark) {
         val bar = if (dark) SystemBarStyle.dark(palette.paper.toArgb()) else SystemBarStyle.light(palette.paper.toArgb(), palette.paper.toArgb())
         activity.enableEdgeToEdge(bar, bar)
     }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalMoment provides moment) {
         MaterialTheme(if (dark) darkColorScheme() else lightColorScheme()) {
             // language and digits are read by plain functions, so a change rebuilds the whole tree
             key(app.lang, app.digits) { Shell(app) }
@@ -207,7 +211,7 @@ private fun Shell(app: AppState) {
                 IconBtn("menu", tb("প্রধান মেনু", "Main menu")) { app.menuOpen = true }
                 Row(Modifier.weight(1f).clickable { app.route = "home" }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Art("logo", Modifier.size(32.dp)); Spacer(Modifier.width(8.dp))
-                    T(tb("হিসাব", "Hishab"), 30.sp, pal.primary, font = displayFont)
+                    Wordmark(30.sp)
                 }
                 IconBtn("device", tr("ডেটা শুধু এই ডিভাইসে সংরক্ষিত")) { app.route = "settings" }
             }
@@ -217,7 +221,7 @@ private fun Shell(app: AppState) {
             Box(Modifier.fillMaxWidth().weight(1f), Alignment.BottomCenter) {
             Backdrop(app.route)
             holder.SaveableStateProvider(app.route) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                Column(Modifier.fillMaxSize().enter(app.route, y = 10.dp, millis = 440).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     when (app.route) {
                         "transactions" -> TransactionsPage(app, files.exportCsv)
                         "dues" -> DuesPage(app)
@@ -238,7 +242,7 @@ private fun Shell(app: AppState) {
 
         app.sheet?.let { sheet ->
             Box(Modifier.fillMaxSize().background(Color(0x800C181E)).clickable { app.sheet = null })
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().statusBarsPadding().padding(top = 24.dp)
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().statusBarsPadding().padding(top = 24.dp).enter(app.sheet != null, y = 40.dp)
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(pal.paper).clickable(enabled = false) {}
                 .navigationBarsPadding().imePadding()) {
                 key(sheet) {
@@ -276,7 +280,7 @@ private fun Shell(app: AppState) {
         }
 
         app.toast?.let { t ->
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 96.dp).enter(t.message, y = 12.dp, millis = 240)
                 .fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (t.error) pal.rose else Color(0xFF1B2A33)).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 T(t.message, 14.sp, Color.White, modifier = Modifier.weight(1f))
@@ -288,7 +292,7 @@ private fun Shell(app: AppState) {
 
 @Composable
 private fun Dock(app: AppState) {
-    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().enter(Unit, y = 90.dp, millis = 500, delayMillis = 100, fade = false).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         // the lacquered tray with the three daily places, then the add coin and Munshi's seal
         Row(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(Color(0xFF173640)).padding(5.dp)) {
             listOf(NAV[0], NAV[1], NAV[2]).forEach { (route, name, icon) ->
@@ -313,7 +317,7 @@ private fun Dock(app: AppState) {
 private fun Sidebar(app: AppState) {
     val open = Accounting.openDueTotals(Accounting.dueItems(app.derived))
     val dues = open.payableCount + open.receivableCount
-    Column(Modifier.width(300.dp).fillMaxHeight().background(pal.solid).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(14.dp)) {
+    Column(Modifier.width(300.dp).fillMaxHeight().enter(Unit, x = (-312).dp, millis = 320, fade = false).background(pal.solid).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 T(tb("হিসাব", "Hishab"), 34.sp, pal.primary, font = displayFont)
