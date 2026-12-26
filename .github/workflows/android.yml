@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: ['android/compose-port-2', 'android/kotlin-compose-native-r2']
+    branches: ['android/parity-scene-munshi']
   workflow_dispatch:
 permissions:
   contents: read

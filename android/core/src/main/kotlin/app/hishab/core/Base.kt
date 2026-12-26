@@ -176,6 +176,7 @@ object I18n {
 }
 
 fun tr(bn: String, vararg args: Any) = I18n.tr(bn, *args)
+fun tb(bn: String, en: String) = if (I18n.isEn) en else bn
 
 /* ---------------- money: integer poisha only ---------------- */
 

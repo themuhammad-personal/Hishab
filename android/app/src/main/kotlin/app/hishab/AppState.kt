@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import app.hishab.core.*
 import java.util.concurrent.Executors
 
-fun tb(bn: String, en: String) = if (I18n.isEn) en else bn
 
 sealed class Sheet {
     data class Entry(val txId: String? = null, val kind: String? = null, val todoId: String? = null, val title: String? = null,
@@ -49,6 +48,10 @@ class AppState(context: Context) {
     var toast by mutableStateOf<Toast?>(null)
     var menuOpen by mutableStateOf(false)
     val munshi = MunshiState()
+    /** a search or filter Munshi asked the transactions page for */
+    var txQuery by mutableStateOf<Map<String, String>?>(null)
+    /** an export Munshi asked for; the screen opens the system file picker */
+    var fileAction by mutableStateOf<String?>(null)
 
     init {
         I18n.lang = lang; Money.digits = digits

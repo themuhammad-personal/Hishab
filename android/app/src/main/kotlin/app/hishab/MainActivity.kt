@@ -12,6 +12,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.hishab.core.*
+import app.hishab.core.Environment
 
 /** Everything that touches a file: the system picker and share sheet replace the browser's downloads. */
 class Files(val saveBackup: () -> Unit, val shareBackup: () -> Unit, val openBackup: () -> Unit, val exportCsv: (String?) -> Unit, val openCsv: () -> Unit)
@@ -45,6 +49,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         IconPaths.load(this)
+        loadLearned(this)
+        Model.warmSmall()
         state = androidx.lifecycle.ViewModelProvider(this)[Holder::class.java].state
         setContent { HishabApp(state) }
     }
@@ -58,14 +64,17 @@ class MainActivity : ComponentActivity() {
 fun HishabApp(app: AppState) {
     val activity = LocalContext.current as ComponentActivity
     val systemDark = isSystemInDarkTheme()
-    val hour = java.time.LocalTime.now().hour
-    val dark = when (app.theme) { "dark" -> true; "light" -> false; "system" -> systemDark; else -> hour >= 19 || hour < 5 }
-    val palette = if (dark) Dark else Light
+    var moment by remember { mutableStateOf(SkyClock.measure()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(10_000); moment = SkyClock.measure() } }
+    // every colour follows the same light as the painted sky (web environment.ts paletteFor)
+    val colors = remember(moment, app.theme, systemDark) { Environment.paletteFor(moment.light, app.theme, systemDark) }
+    val palette = paletteOf(colors)
+    val dark = colors.dark
     LaunchedEffect(dark) {
         val bar = if (dark) SystemBarStyle.dark(palette.paper.toArgb()) else SystemBarStyle.light(palette.paper.toArgb(), palette.paper.toArgb())
         activity.enableEdgeToEdge(bar, bar)
     }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalMoment provides moment) {
         MaterialTheme(if (dark) darkColorScheme() else lightColorScheme()) {
             // language and digits are read by plain functions, so a change rebuilds the whole tree
             key(app.lang, app.digits) { Shell(app) }
@@ -189,6 +198,15 @@ private fun Shell(app: AppState) {
     val context = LocalContext.current
     val files = rememberFiles(app)
     val holder = rememberSaveableStateHolder()
+    LaunchedEffect(app.fileAction) {
+        when (app.fileAction) {
+            "backup" -> files.saveBackup()
+            "csv-all" -> files.exportCsv(null)
+            "csv-month" -> files.exportCsv(app.month)
+            else -> return@LaunchedEffect
+        }
+        app.fileAction = null
+    }
 
     // back closes the top-most layer, then returns home, then leaves the app
     BackHandler(app.confirm != null || app.sheet != null || app.menuOpen || app.route != "home") {
@@ -207,7 +225,7 @@ private fun Shell(app: AppState) {
                 IconBtn("menu", tb("প্রধান মেনু", "Main menu")) { app.menuOpen = true }
                 Row(Modifier.weight(1f).clickable { app.route = "home" }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Art("logo", Modifier.size(32.dp)); Spacer(Modifier.width(8.dp))
-                    T(tb("হিসাব", "Hishab"), 30.sp, pal.primary, font = displayFont)
+                    Wordmark(30.sp)
                 }
                 IconBtn("device", tr("ডেটা শুধু এই ডিভাইসে সংরক্ষিত")) { app.route = "settings" }
             }
@@ -216,8 +234,10 @@ private fun Shell(app: AppState) {
             }
             Box(Modifier.fillMaxWidth().weight(1f), Alignment.BottomCenter) {
             Backdrop(app.route)
+            // the sky holds still while something covers it, leaving the frame time to the panel
+            CompositionLocalProvider(LocalSkyPaused provides (app.sheet != null || app.menuOpen || app.confirm != null)) {
             holder.SaveableStateProvider(app.route) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                Column(Modifier.fillMaxSize().enter(app.route, y = 10.dp, millis = 440).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     when (app.route) {
                         "transactions" -> TransactionsPage(app, files.exportCsv)
                         "dues" -> DuesPage(app)
@@ -230,19 +250,32 @@ private fun Shell(app: AppState) {
                         else -> HomePage(app)
                     }
                     Spacer(Modifier.height(32.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(78.dp))
                 }
             }
             }
-            Dock(app)
+            Box(Modifier.align(Alignment.BottomCenter)) { Dock(app) }
+            }
         }
 
         app.sheet?.let { sheet ->
             Box(Modifier.fillMaxSize().background(Color(0x800C181E)).clickable { app.sheet = null })
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().statusBarsPadding().padding(top = 24.dp)
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().statusBarsPadding().padding(top = 24.dp).enter(app.sheet != null, y = 40.dp)
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(pal.paper).clickable(enabled = false) {}
                 .navigationBarsPadding().imePadding()) {
+                // the grab handle: drag it down to close, as on the web
+                var drag by remember(sheet) { mutableFloatStateOf(0f) }
+                val close = with(androidx.compose.ui.platform.LocalDensity.current) { 90.dp.toPx() }
+                Box(Modifier.fillMaxWidth().height(24.dp).pointerInput(sheet) {
+                    detectVerticalDragGestures(onDragEnd = { if (drag > close) app.sheet = null; drag = 0f }, onDragCancel = { drag = 0f }) { _, dy -> drag += dy }
+                }.semantics { contentDescription = tb("টেনে বন্ধ করুন", "Drag down to close") }, Alignment.Center) {
+                    Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(pal.line))
+                }
                 key(sheet) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Munshi scrolls only the conversation, so it gets the whole height
+                    if (sheet == Sheet.Munshi) Column(Modifier.weight(1f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SheetBody(app, sheet) { name, mime, text -> share(context, app, name, mime, text) }
+                    } else Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SheetBody(app, sheet) { name, mime, text -> share(context, app, name, mime, text) }
                     }
                 }
@@ -276,7 +309,7 @@ private fun Shell(app: AppState) {
         }
 
         app.toast?.let { t ->
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 96.dp).enter(t.message, y = 12.dp, millis = 240)
                 .fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (t.error) pal.rose else Color(0xFF1B2A33)).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 T(t.message, 14.sp, Color.White, modifier = Modifier.weight(1f))
@@ -288,22 +321,24 @@ private fun Shell(app: AppState) {
 
 @Composable
 private fun Dock(app: AppState) {
-    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // the lacquered tray with the three daily places, then the add coin and Munshi's seal
-        Row(Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(Color(0xFF173640)).padding(5.dp)) {
+    Row(Modifier.fillMaxWidth().enter(Unit, y = 90.dp, millis = 500, delayMillis = 100, fade = false).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // the lacquered tray with the three daily places and the add coin; Munshi's seal beside it
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 350
+        val (addLabel, sheet) = contextAdd(app)
+        Row(Modifier.weight(1f).height(62.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(Color(0xF2173640)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(NAV[0], NAV[1], NAV[2]).forEach { (route, name, icon) ->
                 val on = app.route == route
-                Row((if (on) Modifier.padding(horizontal = 2.dp) else Modifier.weight(1f)).heightIn(min = 48.dp).clip(RoundedCornerShape(22.dp))
-                    .background(if (on) Color(0xFFEBC56E) else Color.Transparent).clickable { app.route = route }.semantics { contentDescription = label(name) }.padding(horizontal = if (on) 14.dp else 0.dp),
+                Row(Modifier.height(50.dp).widthIn(min = 46.dp).clip(CircleShape).background(if (on) Color(0xFFEBC56E) else Color.Transparent)
+                    .clickable { app.route = route }.semantics { contentDescription = label(name) }.padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Icon(icon, 21.dp, if (on) Color(0xFF2A1C02) else Color(0xA8F0F6F4))
-                    if (on) { Spacer(Modifier.width(6.dp)); T(label(name), 13.sp, Color(0xFF2A1C02), true, lines = 1) }
+                    if (on && wide) { Spacer(Modifier.width(6.dp)); T(label(name), 13.5.sp, Color(0xFF2A1C02), true, lines = 1) }
                 }
             }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.padding(end = 4.dp).size(44.dp).clip(CircleShape).clickable { app.sheet = sheet }
+                .semantics { contentDescription = addLabel }, Alignment.Center) { Art("coin", Modifier.fillMaxSize()) }
         }
-        val (addLabel, sheet) = contextAdd(app)
-        Box(Modifier.padding(start = 8.dp).size(56.dp).clip(CircleShape).clickable { app.sheet = sheet }
-            .semantics { contentDescription = addLabel }, Alignment.Center) { Art("coin", Modifier.fillMaxSize()) }
         Box(Modifier.padding(start = 8.dp).size(62.dp).clip(CircleShape).clickable { app.sheet = Sheet.Munshi }
             .semantics { contentDescription = tb("মুনশি", "Munshi") }, Alignment.Center) { Art("seal", Modifier.fillMaxSize()) }
     }
@@ -313,10 +348,10 @@ private fun Dock(app: AppState) {
 private fun Sidebar(app: AppState) {
     val open = Accounting.openDueTotals(Accounting.dueItems(app.derived))
     val dues = open.payableCount + open.receivableCount
-    Column(Modifier.width(300.dp).fillMaxHeight().background(pal.solid).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(14.dp)) {
+    Column(Modifier.width(300.dp).fillMaxHeight().enter(Unit, x = (-312).dp, millis = 320, fade = false).background(pal.solid).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                T(tb("হিসাব", "Hishab"), 34.sp, pal.primary, font = displayFont)
+                T(tb("হিসাব", "Hishab"), 34.sp, pal.primary, font = wordmarkFont)
                 T(Dates.formatLong(Dates.today()), 12.5.sp, pal.muted)
                 T(Dates.banglaDate(Dates.today()), 12.5.sp, pal.muted)
             }

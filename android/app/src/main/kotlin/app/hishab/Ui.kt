@@ -46,6 +46,13 @@ val Dark = Palette(true, c(0x0d151a), c(0x162128), c(0x20303a), c(0xebe6d9), c(0
     listOf(c(0x3b93a5), c(0xd5a443), c(0xb06a44), c(0x6c9c5a), c(0x5373b3), c(0xcf5b45)))
 
 val LocalPalette = staticCompositionLocalOf { Light }
+val LocalMoment = staticCompositionLocalOf<app.hishab.core.Environment.Moment> { error("no sky") }
+
+fun paletteOf(p: app.hishab.core.Environment.Palette): Palette {
+    fun h(k: String) = hex(p[k])
+    return Palette(p.dark, h("paper"), h("solid"), h("surface2"), h("ink"), h("muted"), h("line"), h("primary"), h("onprimary"), h("leaf"),
+        h("gold"), h("goldsoft"), h("goldink"), h("rose"), h("rosesoft"), h("blue"), listOf(h("w1"), h("w2"), h("w3"), h("w4"), h("w5"), h("w6")))
+}
 val pal: Palette @Composable get() = LocalPalette.current
 
 fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(Color.Gray)
@@ -53,8 +60,11 @@ fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColo
 val Hind = FontFamily(Font(R.font.hind_regular, FontWeight.Normal), Font(R.font.hind_semibold, FontWeight.SemiBold))
 val Figures = FontFamily(Font(R.font.figures_regular, FontWeight.Normal), Font(R.font.figures_semibold, FontWeight.SemiBold))
 val Brush_ = FontFamily(Font(R.font.kothakoli))
+val Hadi = FontFamily(Font(R.font.hadi_rounded))
 val Cormorant = FontFamily(Font(R.font.cormorant_semibold, FontWeight.SemiBold))
-val displayFont get() = if (I18n.isEn) Cormorant else Brush_
+/** the web's --font-display; Kothakoli is only the wordmark's hand */
+val displayFont get() = if (I18n.isEn) Cormorant else Hadi
+val wordmarkFont get() = if (I18n.isEn) Cormorant else Brush_
 
 @Composable
 fun T(text: String, size: TextUnit = 15.sp, color: Color = pal.ink, bold: Boolean = false, modifier: Modifier = Modifier,
