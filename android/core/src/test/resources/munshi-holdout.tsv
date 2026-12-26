@@ -1,0 +1,40 @@
+সকালে দোকান থেকে ৭০ টাকার পরোটা খেলাম|expense|70
+অফিস যেতে উবার বিল আসলো ২৩০ টাকা|expense|230
+আম্মার জন্য শাড়ি নিলাম ১৮০০ টাকায়|expense|1800
+এক হাজার টাকার ফল কিনছি|expense|1000
+মেয়ের কোচিং ফি ১৫০০ টাকা জমা দিলাম|expense|1500
+ফ্রিজ মেরামত করাতে সাড়ে সাতশো টাকা গেল|expense|750
+দুপুরে ভাত খাইতে ১৩০ টাকা লাগছে|expense|130
+baccar jonno khelna kinlam 450 taka|expense|450
+jumar namaje 100 taka dan korlam|expense|100
+net bill 800 tk porishodh korlam|expense|800
+aj 3 hajar tk khoroch hoise|expense|3000
+মুরগী কিনছি ৩৮০ টকা|expense|380
+অফিস থেকে বেতন আসছে ৪৫০০০ টাকা|income|45000
+দোকান ভাড়া বাবদ ৬০০০ টাকা হাতে পেলাম|income|6000
+আপা আমাকে দেড় হাজার টাকা দিলেন|income|1500
+pukurer mach bikri kore 7000 taka pailam|income|7000
+client payment 20k elo|income|20000
+সোহেলের কাছ থেকে ৩ হাজার টাকা পাই|receivable|3000
+নাসিরকে ৮০০ টাকা ধার দিছি|receivable|800
+salam er kache ami 650 taka pai|receivable|650
+চায়ের দোকানে ৯০ টাকা বাকি খাইছি|payable|90
+ভাইয়ের থেকে ১০ হাজার টাকা কর্জ নিলাম|payable|10000
+mudi dokan 1450 taka pabe amar kache|payable|1450
+আজ কিছু কিনিনি, ২০০ টাকা বেঁচে গেল|negated|
+ওকে ৫০০ টাকা দিইনি|negated|
+ami taka dei ni 300|negated|
+৩০০ ডলার বেতন পেলাম|foreign|
+100 riyal pathalam|foreign|
+মানিব্যাগে এখন কত আছে|answer|
+এ মাসে মোট আয় কত হলো|answer|
+ke amar kache koto taka pabe|answer|
+বাকির তালিকা দেখাও|navigate|
+লেনদেন খুলুন|navigate|
+বাজারের ফর্দে লবণ যোগ করো|todo|
+পেঁয়াজ আর রসুন কিনতে হবে|todo|
+লাইট কিনতে হবে|todo|
+বাসা ভাড়া ১৫ হাজার|expense|15000
+সিএনজি ভাড়া দেড়শো|expense|150
+গাড়ির তেল ২ হাজার টাকার|expense|2000
+ধন্যবাদ মুনশি|unknown|
