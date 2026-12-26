@@ -99,23 +99,28 @@ fun HomePage(app: AppState) {
         val p = m.measure(c.copy(minWidth = c.maxWidth + extra * 2, maxWidth = c.maxWidth + extra * 2))
         layout(c.maxWidth, p.height) { p.place(-extra, 0) }
     }) { Scene(LocalMoment.current) }
-    // the money in hand lives in a leather wallet
-    Column(Modifier.fillMaxWidth().layout { m, c ->
-        // the wallet rides up over the water, as on the web (-mt-10)
+    // the money in hand lives in a leather wallet, riding up over the water as on the web (-mt-10)
+    LeatherPurse(Modifier.layout { m, c ->
         val p = m.measure(c)
         val lift = 40.dp.roundToPx()
         layout(p.width, p.height - lift) { p.place(0, -lift) }
-    }.clip(RoundedCornerShape(26.dp)).background(Color(0xFF5A3720)).padding(20.dp)) {
-        Row(Modifier.fillMaxWidth()) {
-            T(tb("হাতে আছে", "In hand"), 13.5.sp, Color(0xFFF6E7CF), true, Modifier.weight(1f))
-            T(tb("${num(wallets.size)}টি ওয়ালেট · বাকি ধরা নেই", "${num(wallets.size)} wallets · dues not counted"), 11.5.sp, Color(0xCCF6E7CF))
+    }) {
+        Row(Modifier.fillMaxWidth().padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(tb("হাতে আছে", "In hand"), 13.5.sp, Color(0xFFF7EDD6), true, Modifier.weight(1f))
+            T(tb("${num(wallets.size)}টি ওয়ালেট · বাকি ধরা নেই", "${num(wallets.size)} wallets · dues not counted"), 11.5.sp, Color(0xD9F7EDD6),
+                modifier = Modifier.border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 2.dp))
         }
-        Num(money(balance), 44.sp, if (balance < 0) Color(0xFFFFC2B5) else Color(0xFFFFF4DE))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Num(money(balance), 46.sp, if (balance < 0) Color(0xFFFFC2B5) else Color(0xFFF7EDD6))
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             wallets.forEach { w ->
-                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x33000000)).clickable { app.open("wallets") }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    T(I18n.tn(w.name), 12.sp, Color(0xD9F6E7CF), lines = 1)
-                    Num(money(d.balances[w.id] ?: 0), 15.sp, Color(0xFFFFF4DE))
+                Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x33000000)).clickable { app.open("wallets") }.padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    WalletThumb(w.type, hex(w.color), 38.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        T(I18n.tn(w.name), 12.sp, Color(0xD9F7EDD6), lines = 1)
+                        Num(money(d.balances[w.id] ?: 0), 15.sp, Color(0xFFF7EDD6))
+                    }
                 }
             }
         }
