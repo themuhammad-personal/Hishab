@@ -443,7 +443,9 @@ object Assistant {
             }
         }
 
-        val parts = text.split(rx("\\s+(?:আর|এবং|ar|ebong)\\s+|[,;]\\s*", true)).filter { it.trim().length > 2 }
+        // web bug: the comma inside "১,২৫০" split one amount into two commands
+        val whole = if (fix) text.replace(Regex("(?<=\\d),(?=\\d)"), "") else text
+        val parts = whole.split(rx("\\s+(?:আর|এবং|ar|ebong)\\s+|[,;]\\s*", true)).filter { it.trim().length > 2 }
         if (override == null && parts.size > 1 && parts.all { extractAmount(it, fix).poisha != null || SmallModel.classify(it).confidence > 0.45 }) {
             val drafts = parts.map { parseSingle(it, s, null) }.mapNotNull { it.draft }
             if (drafts.size > 1) return Reply(tr("{0}টি কাজের খসড়া করেছি। প্রতিটি মিলিয়ে নিশ্চিত করুন।", drafts.size), drafts[0], drafts)
@@ -475,6 +477,8 @@ object Assistant {
         else if (has(PAY_WORDS) && (intent == "add_expense" || intent == "add_due" || intent == "query_due") &&
             !lower.has("(শোধ|পরিশোধ|ফেরত)\\s*(করতে|দিতে|দিব|দেবে|হবে|হইব|hobe|dite|dibo)") && !lower.has("(ferot|shodh)\\s*(dite|hobe|dibo)")) intent = "pay_due"
 
+        if (s.fix) intent = MunshiFix.question(lower, intent)
+
         val wallets = ledger.wallets.filter { !it.archived }
         val cats = ledger.categories.filter { !it.archived }
         val amount = extractAmount(text, s.fix)
@@ -489,7 +493,8 @@ object Assistant {
 
         val mutating = setOf("add_expense", "add_income", "add_due", "pay_due", "edit_tx", "delete_tx", "transfer", "set_budget", "wallet_manage", "category_manage")
         val amountIntents = setOf("add_expense", "add_income", "add_due")
-        if (amount.poisha == null && !amount.multiple && (intent in amountIntents || guess.second in amountIntents)) return askAmount().also { it.ask = "amount" }
+        val asking = s.fix && lower.has("(কত(?![\\p{L}\\p{M}])|\\bkoto\\b)")
+        if (amount.poisha == null && !amount.multiple && !asking && (intent in amountIntents || guess.second in amountIntents)) return askAmount().also { it.ask = "amount" }
 
         val sure = guess.smallConfidence ?: guess.confidence
         if (sure < 0.32 && rx("^(chat_|finance_|app_chat|help_other)").containsMatchIn(intent) && learned == null) {

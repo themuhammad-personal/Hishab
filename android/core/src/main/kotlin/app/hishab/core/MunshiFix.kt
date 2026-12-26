@@ -28,16 +28,32 @@ internal object MunshiFix {
         return Assistant.Amount(pick.poisha, false, used)
     }
 
+    /** "ei mashe income koto" is a question, not an entry waiting for its amount. */
+    fun question(lower: String, intent: String): String {
+        if (intent !in setOf("add_expense", "add_income", "add_due") || !lower.has("(কত(?![\\p{L}\\p{M}])|\\bkoto\\b)")) return intent
+        if (Assistant.extractAmount(lower, true).poisha != null) return intent
+        return if (lower.has("বাকি|ধার|baki|dhar")) "query_due" else "query_expense"
+    }
+
     /** Plain entries: who pays whom, and on which page a loan goes. */
     fun entry(text: String, s: Scope, reply: Reply): Reply {
         val r = Munshi.parse(text, s.ledger, s.today)
+        if (r.type == "navigate" && reply.draft == null && !reply.answer) r.target?.let { page ->
+            val path = if (page == "home") "/" else "/$page"
+            return Reply(r.text, Draft("navigate", tr("পেজে যাওয়া"), mutableListOf(tr("পেজ") to page), linkedMapOf("path" to path, "auto" to true)), intent = reply.intent)
+        }
         val poisha = r.amount ?: return reply
         if (r.type !in ENTRY) return reply
-        val old = reply.draft
+        // the small model sometimes reads a plain spend as a budget, a transfer or a question
+        val lower = text.lowercase()
+        val stray = (reply.draft?.type == "budget" && !lower.has("বাজেট|budget")) ||
+            (reply.draft == null && (reply.intent in setOf("transfer", "pay_due", "set_budget") && Assistant.mentionedWallets(text, s.ledger.wallets).size < 2 ||
+                reply.answer && !lower.has("কত|koto|\\?|দেখাও|dekhao")))
+        val old = if (stray) null else reply.draft
         if (old != null && old.type != "add") return reply
         if ((reply.drafts?.size ?: 0) > 1) return reply
         val intent = reply.intent ?: return reply
-        if (old == null && (reply.answer || intent !in setOf("add_expense", "add_income", "add_due") && !intent.startsWith("chat_") && intent != "help_other" && !intent.startsWith("finance"))) return reply
+        if (!stray && old == null && (reply.answer || intent !in setOf("add_expense", "add_income", "add_due") && !intent.startsWith("chat_") && intent != "help_other" && !intent.startsWith("finance"))) return reply
         val due = r.type == "payable" || r.type == "receivable"
         val kind = if (r.type == "income" || r.type == "receivable") "income" else "expense"
         if (old != null && old.str("kind") == kind && old.bool("paid") != due && old.long("amount") == poisha) return reply
